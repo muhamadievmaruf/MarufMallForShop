@@ -1,0 +1,232 @@
+﻿using FluentValidation;
+using MarufMallForShop.Dtos;
+using MarufMallForShop.Helpers;
+using MarufMallForShop.Mappers;
+using MarufMallForShop.Models;
+using MarufMallForShop.Models.Enums;
+using MarufMallForShop.Repositories;
+using System.Reflection;
+using System.Security.Cryptography;
+using static System.Net.WebRequestMethods;
+
+namespace MarufMallForShop.Services
+{
+    public class UserService
+    {
+        private UserRepository _userRepository;
+        private DeviceRepository _deviceRepository;
+        private OtpRepository _otpRepository;
+        private IValidator<CreateClientDto> _createUserValidator;
+        private FunctionsHelper _functionsHelper;
+        public UserService(
+             UserRepository userRepository,
+             FunctionsHelper functionsHelper,
+             IValidator<CreateClientDto> createUserValidator,
+             DeviceRepository deviceRepository,
+             OtpRepository otpRepository)
+        {
+            _createUserValidator = createUserValidator;
+            _userRepository = userRepository;
+            _functionsHelper = functionsHelper;
+            _deviceRepository = deviceRepository;
+            _otpRepository = otpRepository;
+        }
+
+        public async Task<ApiResponse> CreateUserAsync(CreateClientDto dto, CancellationToken token = default)
+        {
+            ApiResponse response = new();
+
+            _createUserValidator.ValidateAndThrow(dto);
+
+            dto.PasswordHash = _functionsHelper.GetSHA1String(dto.PasswordHash);
+
+            var user = dto.UserDtoToUserModel();
+
+            var checkUserExist = await _userRepository.GetUserByLogin(dto.Login);
+            
+            if (checkUserExist)
+            {
+                response.Code = ApiErrorCodes.Failed;
+                response.Comment = "Такой логин уже занять!";
+                return response;
+            }
+
+            var checkPhoneNumber = await _userRepository.GetUserByPhoneNumber(dto.PhoneNumber);
+            if (checkPhoneNumber)
+            {
+                response.Code = ApiErrorCodes.Failed;
+                response.Comment ="Такой номер уже занять!";
+                return response;
+            }
+            int userId = await _userRepository.CreateUserAsync(user, token);
+
+            var device = new DeviceModel
+            {
+                DeviceId = dto.DeviceId,
+                HashId = _functionsHelper.ComputeMd5Hash(),
+                ClientId = userId,
+            };
+
+            string hashIdClinte = device.HashId;
+
+            await _deviceRepository.CreateDeviceAsync(device, dto.PhoneNumber);
+
+            int otpCode = GenerateOtp();
+
+            var otpData = new OtpModels
+            {
+                PhoneNumber = dto.PhoneNumber,
+                Code = otpCode,
+                ExpiresAt = DateTime.UtcNow.AddMinutes(10),
+                Status = OtpStatus.Pending
+            };
+            await _otpRepository.CreateOtpAsync(otpData);
+
+            response.Code = ApiErrorCodes.Failed;
+            response.Comment = "Пожалюста повторите еще раз";
+
+            if (userId > 0)
+            {
+                response.Code = ApiErrorCodes.Success;
+                response.Comment = $"{otpCode}";
+                response.Params.Add(new Param { Name = "Id", Value = userId.ToString() });
+                response.Params.Add(new Param { Name = "DeviceId", Value = dto.DeviceId });
+                response.Params.Add(new Param { Name = "HashId", Value = hashIdClinte });
+            }
+
+            return response;
+
+        }
+
+        public async Task<ApiResponse> CheckOtp(CreateOtpDto dto, CancellationToken token = default)
+        {
+            var response = new ApiResponse();
+
+            var otp = await _otpRepository.GetLastOtp(dto.PhoneNumber);
+
+            // 1. проверка времени
+            if (DateTime.UtcNow > otp.ExpiresAt)
+            {
+                response.Code = ApiErrorCodes.Failed;
+                response.Comment = "Код истёк";
+                return response;
+            }
+
+            // 2. проверка кода
+            if (otp.Code != dto.Code)
+            {
+                otp.AttemptCount++;
+
+                // 🚫 достиг лимита
+                if (otp.AttemptCount >= 3)
+                {
+                    await _otpRepository.BlockOtp(otp.Id); // Status = -1
+
+                    response.Comment = "Неверный код";
+                    return response;
+                }
+
+                await _otpRepository.UpdateAttempts(otp.Id, otp.AttemptCount);
+
+                response.Code = ApiErrorCodes.Failed;
+                response.Comment = "Неверный код";
+                return response;
+            }
+
+            if (otp.AttemptCount != -1)
+            {
+                // 3. успех
+                otp.Status = OtpStatus.Pending;
+                await _otpRepository.UpdateStatus(otp.Id);
+
+                response.Code = ApiErrorCodes.Success;
+                response.Comment = "Успешно зарегестрировалис";
+
+                await _userRepository.ChangeIsActive(dto.PhoneNumber);
+            }
+
+            return response;
+        }
+
+        public async Task<ApiResponse> ResendOtp(ResendOtpDto dto, CancellationToken token = default)
+        {
+            var response = new ApiResponse();
+
+            var lastOtp = await _otpRepository.GetLastOtp(dto.PhoneNumber);
+
+            if (lastOtp == null)
+            {
+                response.Comment = "OTP не найден";
+                return response;
+            }
+
+            var secondsPassed = (DateTime.Now - lastOtp.CreatedAt).TotalSeconds;
+
+            if (secondsPassed < 30)
+            {
+                response.Comment = "Подождите перед повторной отправкой";
+                return response;
+            }
+
+            // ❌ инвалидируем старый
+            await _otpRepository.BlockOtp(lastOtp.Id);
+
+            // 🔢 новый OTP
+            var newOtp = new OtpModels
+            {
+                PhoneNumber = dto.PhoneNumber,
+                Code = GenerateOtp(),
+                CreatedAt = DateTime.UtcNow,
+                ExpiresAt = DateTime.UtcNow.AddMinutes(10),
+                Status = 0,
+                AttemptCount = 0,
+
+            };
+
+            await _otpRepository.CreateOtpAsync(newOtp);
+
+            response.Code = ApiErrorCodes.Success;
+            response.Comment = $"{newOtp.Code}";
+
+            return response;
+        }
+        public async Task<ApiResponse> CheckForLoginAndPassword(string login, string password, CancellationToken token = default)
+        {
+            var response = new ApiResponse();
+            response.Code = ApiErrorCodes.Failed;
+
+            password = _functionsHelper.GetSHA1String(password);
+
+            var checkuser = await _userRepository.CheckForLoginAndPassword(login, password, token);
+            var checkPassword = await _userRepository.CheckForPassword(login, password, token);
+
+            if (checkPassword == false)
+            {
+                response.Comment = "Пароль неправилный!";
+                return response;
+            }
+
+            if (checkuser == null)
+            {
+                response.Comment = "Такого пользователя нету";
+                return response;
+            }
+
+            response.Code = ApiErrorCodes.Success;
+            response.Comment = "Успешно зашли в свой аккаунт";
+            return response;
+        }
+        public async Task<UserModel?> CheckClientAsync(string hash, string deviceId)
+        {
+            if (string.IsNullOrEmpty(deviceId) || string.IsNullOrEmpty(hash)) return null;
+
+            return await _deviceRepository.CheckClientAsync(deviceId, hash);
+        }
+
+        private int GenerateOtp()
+        {
+            return RandomNumberGenerator.GetInt32(10000, 100000);
+        }
+
+    }
+}

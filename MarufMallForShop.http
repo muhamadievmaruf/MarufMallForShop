@@ -1,0 +1,6 @@
+@MarufMallForShop_HostAddress = http://localhost:5246
+
+GET {{MarufMallForShop_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

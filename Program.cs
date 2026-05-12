@@ -1,0 +1,81 @@
+using DotNetEnv;
+using FluentValidation;
+using log4net.Config;
+using MarufMallForShop.Controlers;
+using MarufMallForShop.Extensions;
+using MarufMallForShop.Factories;
+using MarufMallForShop.Helpers;
+using MarufMallForShop.Interface;
+using MarufMallForShop.Middleware;
+using MarufMallForShop.Repositories;
+using MarufMallForShop.Services;
+using Microsoft.AspNetCore.Connections;
+
+
+var builder = WebApplication.CreateBuilder(args);
+
+Env.Load();
+
+var config = builder.Configuration;
+
+builder.Services.AddHttpContextAccessor();
+
+builder.Services.AddScoped<FunctionsHelper>();
+builder.Services.AddScoped<UserRepository>();
+builder.Services.AddScoped<UserService>();
+builder.Services.AddScoped<OtpRepository>();
+builder.Services.AddScoped<DeviceRepository>();
+builder.Services.AddScoped<ShopRepository>();
+builder.Services.AddScoped<ShopsService>();
+builder.Services.AddScoped<ShopSessionRepository>();
+builder.Services.AddScoped<ProductRepository>();
+builder.Services.AddScoped<ProductService>();
+
+
+// Add All FluentValidators
+builder.Services.AddValidatorsFromAssembly(typeof(Program).Assembly);
+
+
+//Настройка локализации
+//builder.Services.AddLocalizationCultures();
+
+// ===== Database =====
+var connectionString = Environment.GetEnvironmentVariable("CONNECTION_STRING");
+
+if (string.IsNullOrWhiteSpace(connectionString))
+    throw new Exception("DB_CONNECTION is not set in .env");
+
+builder.Services.AddSingleton<IDbConnectionFactory>(_ =>
+    new SsmsSqlConnectionFactory(connectionString));
+
+builder.Services.AddAuthorization();
+builder.Services.AddControllers();
+builder.Services.AddEndpointsApiExplorer();
+
+builder.Services.AddTransient(provider => log4net.LogManager.GetLogger(typeof(Program)));
+
+//adding Option for Swagger
+builder.Services.AddSwaggerApiVersioning();
+
+builder.Services.AddSwaggerGeneration();
+
+var app = builder.Build();
+
+app.UseCors("AllowAll");
+
+XmlConfigurator.Configure(new FileInfo(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "log4net.config")));
+
+app.UseMiddleware<GlobalExceptionMiddleware>();
+
+
+app.UseSwagger();
+app.UseSwaggerUI();
+
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapControllers();
+
+if (app.Environment.IsDevelopment())
+    app.Run();
+else
+    app.Run("http://localhost:9991");
