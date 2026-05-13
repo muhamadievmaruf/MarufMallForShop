@@ -78,4 +78,4 @@ app.MapControllers();
 if (app.Environment.IsDevelopment())
     app.Run();
 else
-    app.Run("http://localhost:9991");
+    app.Run("http://0.0.0.0:8080");
