@@ -58,6 +58,15 @@ builder.Services.AddTransient(provider => log4net.LogManager.GetLogger(typeof(Pr
 builder.Services.AddSwaggerApiVersioning();
 
 builder.Services.AddSwaggerGeneration();
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowAll", policy =>
+    {
+        policy.AllowAnyOrigin()
+              .AllowAnyMethod()
+              .AllowAnyHeader();
+    });
+});
 
 var app = builder.Build();
 
