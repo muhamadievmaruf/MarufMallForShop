@@ -16,10 +16,9 @@ namespace MarufMallForShop.Repositories
         {
                 using var conn = await _db.CreateConnectionAsync(token);
 
-                const string sql = @"INSERT INTO [Otp] (PhoneNumber, Code, ExpiresAt, Status)
-                                    VALUES (@PhoneNumber, @Code, @ExpiresAt, @Status);
-
-                                    SELECT CAST(SCOPE_IDENTITY() as int);
+                const string sql = @"INSERT INTO otp (phone_number, code, expires_at, status)
+                                        VALUES (@PhoneNumber, @Code, @ExpiresAt, @Status)
+                                        RETURNING id;
                 ";
             
                 return await conn.QueryFirstOrDefaultAsync<int>(
@@ -30,10 +29,20 @@ namespace MarufMallForShop.Repositories
         {
             using var conn = await _db.CreateConnectionAsync(token);
 
-            const string sql = @"SELECT TOP 1 *
-                                FROM Otp
-                                WHERE PhoneNumber = @PhoneNumber
-                                ORDER BY CreatedAt DESC";
+
+            const string sql = @"SELECT
+                                    id,
+                                    phone_number AS PhoneNumber,
+                                    code,
+                                    created_at AS CreatedAt,
+                                    expires_at AS ExpiresAt,
+                                    status,
+                                    attempt_count AS AttemptCount
+                                FROM otp
+                                WHERE phone_number = @PhoneNumber
+                                ORDER BY created_at DESC
+                                LIMIT 1";
+
 
             return await conn.QueryFirstOrDefaultAsync<OtpModels>(
                 new CommandDefinition(sql, new { PhoneNumber = phone }, cancellationToken: token)
@@ -42,11 +51,11 @@ namespace MarufMallForShop.Repositories
         public async Task<bool> UpdateStatus(int id, CancellationToken token = default)
         {
             using var conn = await _db.CreateConnectionAsync(token);
-            const string sql = @"UPDATE [Otp]
-                                SET [Status] = 1
-                                WHERE [Id] = @Id AND Status = 0;
-        
-                                SELECT @@ROWCOUNT;";
+            const string sql = @"UPDATE otp
+                                SET status = 1
+                                WHERE id = @Id AND status = 0;
+
+                                SELECT COUNT(*) FROM otp WHERE id = @Id;";
             var rowsAffected = await conn.ExecuteScalarAsync<int>(sql, new { Id = id});
 
             return rowsAffected > 0;
@@ -54,10 +63,11 @@ namespace MarufMallForShop.Repositories
         public async Task<bool> BlockOtp(int id, CancellationToken token = default)
         {
             using var conn = await _db.CreateConnectionAsync(token);
-            const string sql = @"UPDATE [Otp]
-                                SET [Status] = -1
-                                WHERE [Id] = @Id;
-                                SELECT @@ROWCOUNT;";
+            const string sql = @"UPDATE otp
+                    SET status = 1
+                    WHERE id = @Id AND status = 0;
+                    
+                    SELECT COUNT(*) FROM otp WHERE id = @Id;";
             var rowsAffected = await conn.ExecuteScalarAsync<int>(sql, new {Id = id});
 
             return rowsAffected > 0;
@@ -65,10 +75,11 @@ namespace MarufMallForShop.Repositories
         public async Task<bool> UpdateAttempts(int id,int attemptCount, CancellationToken token = default)
         {
             using var conn = await _db.CreateConnectionAsync(token);
-            const string sql = @"UPDATE [Otp]
-                                SET [AttemptCount] = @attemptCount
-                                WHERE [Id] = @Id;
-                                SELECT @@ROWCOUNT;";
+            const string sql = @"UPDATE otp
+                    SET attempt_count = @AttemptCount
+                    WHERE id = @Id;
+                    
+                    SELECT COUNT(*) FROM otp WHERE id = @Id;";
             var rowsAffected = await conn.ExecuteScalarAsync<int>(sql, new { Id = id, AttemptCount = attemptCount });
 
             return rowsAffected > 0;

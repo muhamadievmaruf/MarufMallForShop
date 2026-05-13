@@ -103,7 +103,7 @@ namespace MarufMallForShop.Services
                 Name = shop.Name,
                 Description = shop.Description,
                 Address = shop.Address,
-                PhotoUrl = shop.PhotoUrl,
+                PhotoUrl = shop.PhotoUrl
             };
             return getShop;
         }
@@ -113,13 +113,28 @@ namespace MarufMallForShop.Services
             response.Code = ApiErrorCodes.Failed;
 
             await _updateShopValidator.ValidateAndThrowAsync(dto, token);
-
             var client = _httpContextAccessor.HttpContext?.Items["client"] as UserModel;
 
-            var shop = await _shopRepository.GetById(dto.Id, token);
-            if (shop == null || shop.UserId != client.Id)
+            if (client == null)
+            {
+                response.Comment = "Пользователь не авторизован";
+                return response;
+            }
+
+            var shop = await _shopRepository.GetById(client.Id, token);
+
+            if (shop == null)
             {
                 response.Comment = "Магазин не найден";
+                return response;
+            }
+
+            Console.WriteLine($"ShopUserId: {shop.UserId}");
+            Console.WriteLine($"ClientId: {client.Id}");
+
+            if (shop.UserId != client.Id)
+            {
+                response.Comment = "Нет доступа";
                 return response;
             }
             var model = dto.UpdateShopDtoToShopModel();

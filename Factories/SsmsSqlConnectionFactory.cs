@@ -1,5 +1,5 @@
 ﻿using MarufMallForShop.Interface;
-using Microsoft.Data.SqlClient;
+using Npgsql;
 using System.Data;
 
 namespace MarufMallForShop.Factories
@@ -15,7 +15,7 @@ namespace MarufMallForShop.Factories
 
         public async Task<IDbConnection> CreateConnectionAsync(CancellationToken token = default)
         {
-            var conn = new SqlConnection(_sqlConnString);
+            var conn = new NpgsqlConnection(_sqlConnString);
             await conn.OpenAsync();
             return conn;
         }

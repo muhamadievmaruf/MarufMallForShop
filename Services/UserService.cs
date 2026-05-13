@@ -104,6 +104,8 @@ namespace MarufMallForShop.Services
 
             var otp = await _otpRepository.GetLastOtp(dto.PhoneNumber);
 
+            Console.WriteLine($"UtcNow: {DateTime.UtcNow}");
+            Console.WriteLine($"ExpiresAt: {otp.ExpiresAt}");
             // 1. проверка времени
             if (DateTime.UtcNow > otp.ExpiresAt)
             {
@@ -160,7 +162,7 @@ namespace MarufMallForShop.Services
                 return response;
             }
 
-            var secondsPassed = (DateTime.Now - lastOtp.CreatedAt).TotalSeconds;
+            var secondsPassed = (DateTime.UtcNow - lastOtp.CreatedAt).TotalSeconds;
 
             if (secondsPassed < 30)
             {
@@ -176,7 +178,6 @@ namespace MarufMallForShop.Services
             {
                 PhoneNumber = dto.PhoneNumber,
                 Code = GenerateOtp(),
-                CreatedAt = DateTime.UtcNow,
                 ExpiresAt = DateTime.UtcNow.AddMinutes(10),
                 Status = 0,
                 AttemptCount = 0,

@@ -2,7 +2,6 @@
 using MarufMallForShop.Dtos;
 using MarufMallForShop.Interface;
 using MarufMallForShop.Models;
-using Microsoft.Data.SqlClient;
 
 namespace MarufMallForShop.Repositories
 {
@@ -17,15 +16,15 @@ namespace MarufMallForShop.Repositories
         public async Task<int> CreateProductsAsync(ProductModel model, CancellationToken token = default)
         {
             using var conn = await _db.CreateConnectionAsync(token);
-            const string sql = @"INSERT INTO [dbo].[Products]
-                        (
-                            [ShopId], [Name], [Description], [Price], [IsActive]
-                        )
-                        VALUES
-                        (
-                            @ShopId, @Name, @Description, @Price, @IsActive
-                        );
-                        SELECT SCOPE_IDENTITY();";
+            const string sql = @"INSERT INTO products
+                                    (
+                                        shop_id, name, description, price, is_active
+                                    )
+                                    VALUES
+                                    (
+                                        @ShopId, @Name, @Description, @Price, @IsActive
+                                    )
+                                    RETURNING id;";
 
             return await conn.ExecuteScalarAsync<int>(
                 new CommandDefinition(sql, model, cancellationToken: token));
@@ -33,14 +32,14 @@ namespace MarufMallForShop.Repositories
         public async Task<bool> CreateProductPhotos(ProductPhotosModel model, CancellationToken token = default)
         {
             using var conn = await _db.CreateConnectionAsync(token);
-            const string sql = @"INSERT INTO [dbo].[ProductPhotos]
-                                (
-                                    [ProductId], [PhotoUrl], [IsMain]
-                                )
-                                VALUES
-                                (
-                                    @ProductId, @PhotoUrl, @IsMain
-                                )";
+            const string sql = @"INSERT INTO product_photos
+                                    (
+                                        product_id, photo_url, is_main
+                                    )
+                                    VALUES
+                                    (
+                                        @ProductId, @PhotoUrl, @IsMain
+                                    )";
 
             var result = await conn.ExecuteAsync(
                 new CommandDefinition(sql, model, cancellationToken: token));
@@ -50,9 +49,9 @@ namespace MarufMallForShop.Repositories
         public async Task<bool> CreateProductColor(ProductColorModel model, CancellationToken token = default)
         {
             using var conn = await _db.CreateConnectionAsync(token);
-            const string sql = @"INSERT INTO [dbo].[ProductColors]
+            const string sql = @"INSERT INTO product_colors
                                 (
-                                    [ProductId], [Color]
+                                    product_id, color
                                 )
                                 VALUES
                                 (
@@ -65,9 +64,9 @@ namespace MarufMallForShop.Repositories
         public async Task<bool> CreateProductSize(ProductSizesModel model, CancellationToken token = default)
         {
             using var conn = await _db.CreateConnectionAsync(token);
-            const string sql = @"INSERT INTO [dbo].[ProductSizes]
+            const string sql = @"INSERT INTO product_sizes
                                 (
-                                    [ProductId], [Size]
+                                    product_id, size
                                 )         
                                 VALUES
                                 (
@@ -80,7 +79,7 @@ namespace MarufMallForShop.Repositories
         public async Task<ProductModel?> ProductGetById(int id,int shopId, CancellationToken token = default)
         {
             using var conn = await _db.CreateConnectionAsync(token);
-            const string sql = "SELECT * FROM [Products] WHERE [Id] = @Id AND [ShopId] = @ShopId AND [IsActive] = 1";
+            const string sql = "SELECT * FROM products WHERE id = @Id AND shop_id = @ShopId AND is_active = true";
 
             return await conn.QueryFirstOrDefaultAsync<ProductModel>(
             new CommandDefinition(sql, new { Id = id, ShopId = shopId }, cancellationToken: token));
@@ -88,7 +87,7 @@ namespace MarufMallForShop.Repositories
         public async Task<IEnumerable<ProductColorModel?>> ProductColorGetById(int productId, CancellationToken token = default)
         {
             using var conn = await _db.CreateConnectionAsync(token);
-            const string sql = "SELECT * FROM [ProductColors] WHERE [ProductId] = @ProductId";
+            const string sql = "SELECT * FROM product_colors WHERE product_id = @ProductId";
 
             return await conn.QueryAsync<ProductColorModel>(
             new CommandDefinition(sql, new { ProductId = productId }, cancellationToken: token));
@@ -96,7 +95,12 @@ namespace MarufMallForShop.Repositories
         public async Task<IEnumerable<ProductPhotosModel?>> ProductPhotoGetById(int productId, CancellationToken token = default)
         {
             using var conn = await _db.CreateConnectionAsync(token);
-            const string sql = "SELECT * FROM [ProductPhotos] WHERE [ProductId] = @ProductId";
+            const string sql = @"SELECT
+                                 id AS Id,
+                                 product_id AS ProductId,
+                                 photo_url AS PhotoUrl,
+                                 is_main AS IsMain
+                                 FROM product_photos WHERE product_id = @ProductId";
 
             return await conn.QueryAsync<ProductPhotosModel>(
             new CommandDefinition(sql, new { ProductId = productId }, cancellationToken: token));
@@ -104,7 +108,7 @@ namespace MarufMallForShop.Repositories
         public async Task<IEnumerable<ProductSizesModel?>> ProductSizeGetById(int productId, CancellationToken token = default)
         {
             using var conn = await _db.CreateConnectionAsync(token);
-            const string sql = "SELECT * FROM [ProductSizes] WHERE [ProductId] = @ProductId";
+            const string sql = "SELECT * FROM product_sizes WHERE product_id = @ProductId";
 
             return await conn.QueryAsync<ProductSizesModel>(
             new CommandDefinition(sql, new { ProductId = productId }, cancellationToken: token));
@@ -112,14 +116,15 @@ namespace MarufMallForShop.Repositories
         public async Task<List<ProductGetAllDto>> ProductGetAll(int shopId, int page, int pageSize, CancellationToken token = default)
         {
             using var conn = await _db.CreateConnectionAsync(token);
-            const string sql = @"SELECT p.[Id], p.[Name], p.[Price], p.[Discount], p.[IsDiscount],
-                                       ph.[PhotoUrl] as MainPhoto
-                                FROM [Products] p
-                                LEFT JOIN [ProductPhotos] ph ON ph.[ProductId] = p.[Id] AND ph.[IsMain] = 1
-                                WHERE p.[ShopId] = @ShopId AND p.[IsActive] = 1
-                                ORDER BY p.[CreatedAt] DESC    -- ← вот это
-                                OFFSET @Offset ROWS
-                                FETCH NEXT @PageSize ROWS ONLY";
+            const string sql = @"SELECT p.id, p.name, p.price, p.discount, p.is_discount,
+                                       ph.photo_url AS MainPhoto
+                                FROM products p
+                                LEFT JOIN product_photos ph ON ph.product_id = p.id AND ph.is_main = true
+                                WHERE p.shop_id = @ShopId AND p.is_active = true
+                                ORDER BY p.created_at DESC
+                                OFFSET @Offset
+                                LIMIT @PageSize
+            ";
             var result = await conn.QueryAsync<ProductGetAllDto>(
                  new CommandDefinition(sql, new
                  {

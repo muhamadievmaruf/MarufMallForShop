@@ -15,15 +15,15 @@ namespace MarufMallForShop.Repositories
         {
             using var conn = await _db.CreateConnectionAsync(token);
 
-            const string sql = @"INSERT INTO [dbo].[UserShop]
+            const string sql = @"INSERT INTO public.user_shop
                                    (
-                                        [Login], [PasswordHash], [PhoneNumber], [IsActive], [Role]
+                                        login, password_hash, phone_number, is_active, role
                                     )
                               VALUES
                                    (
-                                        @Login, @PasswordHash, @PhoneNumber, 0, 1
-                                   );
-                                    SELECT CAST(SCOPE_IDENTITY() as int);
+                                        @Login, @PasswordHash, @PhoneNumber, false, 1
+                                   )
+                                    RETURNING id;
 
             ";
             var userId = await conn.ExecuteScalarAsync<int>(new CommandDefinition(sql, model, cancellationToken: token));
@@ -34,7 +34,7 @@ namespace MarufMallForShop.Repositories
         {
             using var conn = await _db.CreateConnectionAsync();
 
-            const string query = "SELECT COUNT(1) FROM [UserShop] WHERE [Login] = @Login";
+            const string query = "SELECT COUNT(1) FROM public.user_shop WHERE login = @Login";
 
             return await conn.ExecuteScalarAsync<int>(new CommandDefinition(query, new { Login = login }, cancellationToken: token)) > 0;
         }
@@ -42,18 +42,18 @@ namespace MarufMallForShop.Repositories
         {
             using var conn = await _db.CreateConnectionAsync();
 
-            const string query = "SELECT COUNT(1) FROM [UserShop] WHERE ([PhoneNumber] = @PhoneNumber)";
+            const string query = "SELECT COUNT(1) FROM public.user_shop WHERE (phone_number = @PhoneNumber)";
 
             return await conn.ExecuteScalarAsync<int>(new CommandDefinition(query, new { PhoneNumber = phoneNumber }, cancellationToken: token)) > 0;
         }
         public async Task<bool> ChangeIsActive(string phoneNumber)
         {
             using var conn = await _db.CreateConnectionAsync();
-            const string sql = @"UPDATE [UserShop]
-                                SET [IsActive] = 1
-                                WHERE [PhoneNumber] = @PhoneNumber;
-        
-                                SELECT @@ROWCOUNT;";
+            const string sql = @"UPDATE public.user_shop
+                                SET is_active = true
+                                WHERE phone_number = @PhoneNumber;
+
+                                SELECT COUNT(*) FROM public.user_shop WHERE phone_number = @PhoneNumber;";
             var rowsAffected = await conn.ExecuteScalarAsync<int>(sql, new { PhoneNumber = phoneNumber });
 
             return rowsAffected > 0;
@@ -62,8 +62,8 @@ namespace MarufMallForShop.Repositories
         {
             using var conn = await _db.CreateConnectionAsync();
 
-            const string sql = @"SELECT * FROM [UserShop] WHERE ([Login] = @Login AND [PasswordHash] = @Password    
-                                AND IsActive = 1);";
+            const string sql = @"SELECT * FROM public.user_shop WHERE (login = @Login AND password_hash = @Password    
+                                AND is_active = true);";
 
            return await conn.QueryFirstOrDefaultAsync<UserModel>(sql, new { Login = login, Password = password });
         }
@@ -71,7 +71,7 @@ namespace MarufMallForShop.Repositories
         {
             using var conn = await _db.CreateConnectionAsync();
 
-            const string sql = @"SELECT COUNT(1) FROM [UserShop] WHERE ([Login] = @Login AND [PasswordHash] = @Password);";
+            const string sql = @"SELECT COUNT(1) FROM public.user_shop WHERE (login = @Login AND password_hash = @Password);";
 
             return await conn.ExecuteScalarAsync<int>(new CommandDefinition(sql, new { Login =login, Password = password }, cancellationToken: token)) > 0;
 

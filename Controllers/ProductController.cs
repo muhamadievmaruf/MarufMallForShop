@@ -40,6 +40,6 @@ namespace MarufMallForShop.Controllers
             [FromQuery] int page = 1,
             [FromQuery] int pageSize = 20,
             CancellationToken token = default) =>
-    await _productService.GetAllProductsAsync(page, pageSize, token);
+            await _productService.GetAllProductsAsync(page, pageSize, token);
     }
 }

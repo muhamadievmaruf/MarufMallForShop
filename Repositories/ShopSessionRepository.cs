@@ -17,15 +17,15 @@ namespace MarufMallForShop.Repositories
         {
             using var conn = await _db.CreateConnectionAsync(token);
 
-            const string sql = @"INSERT INTO [dbo].[ShopSessions]
+            const string sql = @"INSERT INTO shop_sessions
                                    (
-                                        [ShopId], [DeviceId], [HashId]
+                                        shop_id, device_id, hash_id
                                     )
                               VALUES
                                    (
                                        @ShopId, @DeviceId, @HashId
-                                   );
-                                    SELECT CAST(SCOPE_IDENTITY() as int);";
+                                   )
+                                    RETURNING id;";
 
             var userId = await conn.ExecuteScalarAsync<int>(new CommandDefinition(sql, model, cancellationToken: token));
 

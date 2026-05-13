@@ -1,6 +1,8 @@
 ﻿using Dapper;
 using MarufMallForShop.Interface;
 using MarufMallForShop.Models;
+using System.Net;
+using System.Xml.Linq;
 
 namespace MarufMallForShop.Repositories
 {
@@ -16,15 +18,15 @@ namespace MarufMallForShop.Repositories
         {
             using var conn = await _db.CreateConnectionAsync(token);
 
-            const string sql = @"INSERT INTO [dbo].[shops]
-                                   (
-                                        [Login], [Password], [Name], [IsActive], [UserId], [Description], [Address], [PhotoUrl]
+            const string sql = @"INSERT INTO shops
+                                    (
+                                        login, password, name, is_active, user_id, description, address, photo_url
                                     )
-                              VALUES
-                                   (
-                                        @Login, @Password, @Name, 1, @UserId, @Description, @Address, @PhotoUrl
-                                   );
-                                    SELECT CAST(SCOPE_IDENTITY() as int);
+                                    VALUES
+                                    (
+                                        @Login, @Password, @Name, false, @UserId, @Description, @Address, @PhotoUrl
+                                    )
+                                    RETURNING id;
 
             ";
 
@@ -36,7 +38,7 @@ namespace MarufMallForShop.Repositories
         {
             using var conn = await _db.CreateConnectionAsync(token);
 
-            const string sql = "SELECT COUNT(1) FROM [shops] WHERE ( [Login] = @Login AND IsActive = 1);";
+            const string sql = "SELECT COUNT(1) FROM shops WHERE ( login = @Login AND is_active = true);";
 
             return await conn.ExecuteScalarAsync<int>(new CommandDefinition(sql, new { Login = login }, cancellationToken: token)) > 0;
 
@@ -44,7 +46,7 @@ namespace MarufMallForShop.Repositories
         public async Task<ShopsModel?> GetByLoginAsync(string login, CancellationToken token = default)
         {
             using var conn = await _db.CreateConnectionAsync(token);
-            const string sql = "SELECT * FROM [shops] WHERE [Login] = @Login";
+            const string sql = "SELECT * FROM shops WHERE login = @Login";
             return await conn.QueryFirstOrDefaultAsync<ShopsModel>(
                 new CommandDefinition(sql, new { Login = login }, cancellationToken: token));
         }
@@ -52,7 +54,14 @@ namespace MarufMallForShop.Repositories
         {
             using var conn = await _db.CreateConnectionAsync(token);
 
-            const string sql = "SELECT * FROM [shops] WHERE [UserId] = @ClientId";
+            const string sql = @"SELECT 
+                                id AS Id,
+                                name AS Name,
+                                description AS Description,
+                                address AS Address,
+                                photo_url AS PhotoUrl,
+                                user_id AS UserId
+                                FROM shops WHERE user_id = @ClientId";
 
             return await conn.QueryFirstOrDefaultAsync<ShopsModel>(
             new CommandDefinition(sql, new { ClientId = clientId }, cancellationToken: token));
@@ -62,26 +71,26 @@ namespace MarufMallForShop.Repositories
             using var conn = await _db.CreateConnectionAsync(token);
             var setClauses = new List<string>();
             var parameters = new DynamicParameters();
-            parameters.Add("Id", model.Id);
+            parameters.Add("id", model.Id);
 
             if (!string.IsNullOrWhiteSpace(model.Name))
             {
-                setClauses.Add("[Name] = @Name");
+                setClauses.Add("name = @Name");
                 parameters.Add("Name", model.Name);
             }
             if (!string.IsNullOrWhiteSpace(model.Description))
             {
-                setClauses.Add("[Description] = @Description");
+                setClauses.Add("description = @Description");
                 parameters.Add("Description", model.Description);
             }
             if (!string.IsNullOrWhiteSpace(model.Address))
             {
-                setClauses.Add("[Address] = @Address");
+                setClauses.Add("address = @Address");
                 parameters.Add("Address", model.Address);
             }
             if (!string.IsNullOrWhiteSpace(model.PhotoUrl))
             {
-                setClauses.Add("[PhotoUrl] = @PhotoUrl");
+                setClauses.Add("photo_url = @PhotoUrl");
                 parameters.Add("PhotoUrl", model.PhotoUrl);
             }
 
@@ -90,7 +99,7 @@ namespace MarufMallForShop.Repositories
                 return false;
             }
 
-            var sql = $"UPDATE [dbo].[shops] SET {string.Join(", ", setClauses)} WHERE [Id] = @Id";
+            var sql = $"UPDATE shops SET {string.Join(", ", setClauses)} WHERE id = @Id";
             var affectedRows = await conn.ExecuteAsync(new CommandDefinition(sql, parameters, cancellationToken: token));
             return affectedRows > 0;
         }
