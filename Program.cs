@@ -20,6 +20,7 @@ var config = builder.Configuration;
 
 builder.Services.AddHttpContextAccessor();
 
+builder.Services.AddSingleton<CloudinaryService>();
 builder.Services.AddScoped<FunctionsHelper>();
 builder.Services.AddScoped<UserRepository>();
 builder.Services.AddScoped<UserService>();

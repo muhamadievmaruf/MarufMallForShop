@@ -4,7 +4,7 @@
     {
         public string Name { get; set; }
         public string Description { get; set; }
-        public string PhotoUrl { get; set; }
+        public IFormFile Photo { get; set; }
         public string Address { get; set; }
 
         public string Login {  get; set; }

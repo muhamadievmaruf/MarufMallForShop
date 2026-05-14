@@ -17,10 +17,12 @@ namespace MarufMallForShop.Services
         private FunctionsHelper _functionsHelper;
         private ShopSessionRepository _shopSessionRepository;
         private IHttpContextAccessor _httpContextAccessor;
+        private readonly CloudinaryService _cloudinaryService;
 
         public ShopsService(ShopRepository shopRepository, IValidator<CreateShopsDto> createShopValidator,
             FunctionsHelper functionsHelper, DeviceRepository deviceRepository,ShopSessionRepository shopSessionRepository, 
-            IHttpContextAccessor httpContextAccessor,IValidator<UpdateShopDto> updateShopValidator)
+            IHttpContextAccessor httpContextAccessor,IValidator<UpdateShopDto> updateShopValidator,
+            CloudinaryService cloudinaryService)
         {
             _shopRepository = shopRepository;
             _createShopValidator = createShopValidator;
@@ -29,15 +31,15 @@ namespace MarufMallForShop.Services
             _shopSessionRepository = shopSessionRepository;
             _httpContextAccessor = httpContextAccessor;
             _updateShopValidator = updateShopValidator;
+            _cloudinaryService = cloudinaryService;
         }
         public async Task<ApiResponse> CreateShopAsync(CreateShopsDto dto, CancellationToken token = default)
         {
             var response = new ApiResponse();
             response.Code = ApiErrorCodes.Failed;
-
             _createShopValidator.ValidateAndThrow(dto);
-            var client = _httpContextAccessor.HttpContext?.Items["client"] as UserModel;
 
+            var client = _httpContextAccessor.HttpContext?.Items["client"] as UserModel;
 
             var loginExist = await _shopRepository.GetByLogin(dto.Login);
             if (loginExist == true)
@@ -46,10 +48,17 @@ namespace MarufMallForShop.Services
                 return response;
             }
 
+            // Загружаем фото в Cloudinary
+            string photoUrl = null;
+            if (dto.Photo != null)
+            {
+                photoUrl = await _cloudinaryService.UploadImageAsync(dto.Photo);
+            }
+
             var shop = dto.ShopDtoToShopModel();
             shop.UserId = client.Id;
             shop.Password = _functionsHelper.GetSHA1String(dto.Password);
-
+            shop.PhotoUrl = photoUrl; // ← сохраняем URL из Cloudinary
             await _shopRepository.CreateShopAsync(shop);
 
             response.Code = ApiErrorCodes.Success;

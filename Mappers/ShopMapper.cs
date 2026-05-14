@@ -14,7 +14,7 @@ namespace MarufMallForShop.Mappers
                 Address = shopsDto.Address,
                 Login = shopsDto.Login,
                 Password = shopsDto.Password,
-                PhotoUrl = shopsDto.PhotoUrl,
+                PhotoUrl = null,
             };
         }
         public static ShopsModel UpdateShopDtoToShopModel(this UpdateShopDto updateShopDto)

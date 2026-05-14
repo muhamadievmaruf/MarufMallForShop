@@ -17,7 +17,7 @@ namespace MarufMallForShop.Validators
                 .MinimumLength(10).WithMessage("Описание минимум 10 символов")
                 .MaximumLength(500).WithMessage("Описание максимум 500 символов");
 
-            RuleFor(x => x.PhotoUrl)
+            RuleFor(x => x.Photo)
                 .NotEmpty().WithMessage("Фото обязательно");
 
             RuleFor(x => x.Address)
