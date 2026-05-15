@@ -25,6 +25,7 @@ namespace MarufMallForShop.Filters
 
             var headers = context.HttpContext.Request.Headers;
 
+
             if (!headers.TryGetValue("HashCode", out var hashCode))
             {
                 response.Code = ApiErrorCodes.Failed;
