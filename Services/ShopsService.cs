@@ -36,8 +36,13 @@ namespace MarufMallForShop.Services
         public async Task<ApiResponse> CreateShopAsync(CreateShopsDto dto, CancellationToken token = default)
         {
             var response = new ApiResponse();
-            response.Code = ApiErrorCodes.Failed;
-            _createShopValidator.ValidateAndThrow(dto);
+            response.Code = ApiErrorCodes.Failed; 
+            var validationResult = _createShopValidator.Validate(dto);
+            if (!validationResult.IsValid)
+            {
+                response.Comment = validationResult.Errors.First().ErrorMessage;
+                return response;
+            }
 
             var client = _httpContextAccessor.HttpContext?.Items["client"] as UserModel;
 
