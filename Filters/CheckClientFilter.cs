@@ -47,7 +47,7 @@ namespace MarufMallForShop.Filters
             {
                 response.Code = ApiErrorCodes.Failed;
                 response.Comment = "Client Not Found";
-                context.Result = new NotFoundResult();
+                context.Result = new JsonResult(new { code = -1, comment = "Client Not Found" });
                 return;
             }
 
