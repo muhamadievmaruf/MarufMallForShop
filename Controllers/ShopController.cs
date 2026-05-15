@@ -23,8 +23,8 @@ namespace MarufMallForShop.Controllers
         [HttpPost("create-shop")]
         [TypeFilter(typeof(CheckClientFilter))]
         public async Task<ApiResponse> CreateShopAsync(
-            [FromHeader(Name = "HashCode")] string? hashId,
             [FromHeader(Name = "DeviceId")] string? deviceId,
+            [FromHeader(Name = "HashCode")] string? hashId,
             [FromForm] CreateShopsDto dto,
             CancellationToken token = default) =>
             await _shopService.CreateShopAsync(dto, token);

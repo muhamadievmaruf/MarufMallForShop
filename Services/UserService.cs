@@ -217,7 +217,7 @@ namespace MarufMallForShop.Services
             response.Comment = "Успешно зашли в свой аккаунт";
             return response;
         }
-        public async Task<UserModel?> CheckClientAsync(string hash, string deviceId)
+        public async Task<UserModel?> CheckClientAsync(string deviceId,string hash)
         {
             if (string.IsNullOrEmpty(deviceId) || string.IsNullOrEmpty(hash)) return null;
 

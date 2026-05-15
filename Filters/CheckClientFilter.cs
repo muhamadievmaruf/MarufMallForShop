@@ -41,7 +41,7 @@ namespace MarufMallForShop.Filters
                 return;
             }
 
-            var client = await _userService.CheckClientAsync(hashCode, deviceId);
+            var client = await _userService.CheckClientAsync(deviceId, hashCode);
 
             if (client is null)
             {
