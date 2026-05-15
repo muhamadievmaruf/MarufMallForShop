@@ -51,6 +51,10 @@ builder.Services.AddSingleton<IDbConnectionFactory>(_ =>
 
 builder.Services.AddAuthorization();
 builder.Services.AddControllers();
+builder.Services.Configure<Microsoft.AspNetCore.Mvc.ApiBehaviorOptions>(options =>
+{
+    options.SuppressModelStateInvalidFilter = true;
+});
 builder.Services.AddEndpointsApiExplorer();
 
 builder.Services.AddTransient(provider => log4net.LogManager.GetLogger(typeof(Program)));
