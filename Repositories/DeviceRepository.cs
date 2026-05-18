@@ -1,6 +1,7 @@
 ﻿using Dapper;
 using MarufMallForShop.Interface;
 using MarufMallForShop.Models;
+using System.Security.Policy;
 using static System.Runtime.InteropServices.JavaScript.JSType;
 
 namespace MarufMallForShop.Repositories
@@ -72,6 +73,18 @@ namespace MarufMallForShop.Repositories
                                         AND d.hash_id = @Hash";
 
             return await conn.QueryFirstOrDefaultAsync<UserModel>(query, new { DeviceId = deviceId, Hash = hash });
+        }
+        public async Task<DeviceModel?> GetById(int clientId, CancellationToken token = default)
+        {
+            using var conn = await _db.CreateConnectionAsync();
+            const string sql = @"SELECT 
+                                    device_id AS DeviceId,
+                                    hash_id AS HashId,
+                                    id AS Id
+                                 FROM public.device WHERE client_id =@ClientId";
+
+            return await conn.QueryFirstOrDefaultAsync<DeviceModel>(
+               new CommandDefinition(sql, new { ClientId = clientId }, cancellationToken: token));
         }
     } 
 }

@@ -23,7 +23,7 @@ namespace MarufMallForShop.Controllers
         public async Task<ApiResponse> CreateProduct(
              [FromHeader(Name = "DeviceId")] string? deviceId,
             [FromHeader(Name = "HashCode")] string? hashId,
-            [FromBody]CreateProductDto dto, CancellationToken token = default) =>
+            [FromForm]CreateProductDto dto, CancellationToken token = default) =>
             await _productService.CreateProductAsync(dto, token);
         [HttpGet("get-by-id")]
         [TypeFilter(typeof (CheckClientFilter))]

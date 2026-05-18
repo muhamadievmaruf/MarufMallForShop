@@ -1,5 +1,6 @@
 ﻿using FluentValidation;
 using MarufMallForShop.Dtos;
+using MarufMallForShop.Helpers;
 using MarufMallForShop.Models;
 using MarufMallForShop.Models.Enums;
 using MarufMallForShop.Repositories;
@@ -12,13 +13,18 @@ namespace MarufMallForShop.Services
         private ShopRepository _shopRepository;
         private IValidator<CreateProductDto> _createProductValidator;
         private IHttpContextAccessor _httpContextAccessor;
+        private ShopSessionRepository _shopSessionRepository;
+        private readonly CloudinaryService _cloudinaryService;
         public ProductService(ProductRepository productRepository, IValidator<CreateProductDto> createProductValidator, 
-            IHttpContextAccessor httpContextAccessor, ShopRepository shopRepository)
+            IHttpContextAccessor httpContextAccessor, ShopRepository shopRepository,ShopSessionRepository shopSessionRepository,
+            CloudinaryService cloudinaryService)
         {
             _productRepository = productRepository;
             _createProductValidator = createProductValidator;
             _httpContextAccessor = httpContextAccessor;
             _shopRepository = shopRepository;
+            _shopSessionRepository = shopSessionRepository;
+            _cloudinaryService = cloudinaryService;
         }
         public async Task<ApiResponse> CreateProductAsync(CreateProductDto dto, CancellationToken token = default)
         {
@@ -28,7 +34,8 @@ namespace MarufMallForShop.Services
 
             _createProductValidator.ValidateAndThrow(dto);
             var client = _httpContextAccessor.HttpContext?.Items["client"] as UserModel;
-            var shop = await _shopRepository.GetById(client.Id);
+            var shopSession = await _shopSessionRepository.GetId(client.Id);
+            var shop = await _shopRepository.GetById(client.Id,shopSession.ShopId);
             if (shop == null)
             {
                 response.Comment = "Магазин не найдень";
@@ -52,14 +59,19 @@ namespace MarufMallForShop.Services
                     Color = color
                 }, token);
             }
+            bool isFirst = true;
             foreach (var photo in dto.Photos)
             {
+                string photoUrl = await _cloudinaryService.UploadImageAsync(photo);
+
                 await _productRepository.CreateProductPhotos(new ProductPhotosModel
                 {
                     ProductId = productId,
-                    PhotoUrl = photo,
-                    IsMain = dto.Photos.IndexOf(photo) == 0  // первое фото главное
+                    PhotoUrl = photoUrl,
+                    IsMain = isFirst
                 }, token);
+
+                isFirst = false;
             }
 
             // Размеры
@@ -76,24 +88,32 @@ namespace MarufMallForShop.Services
             return response;
 
         }
-        public async Task<ProductByIdDto> ProductGetById(int id, CancellationToken token  = default)
+        public async Task<ProductByIdDto> ProductGetById(int id, CancellationToken token = default)
         {
             var client = _httpContextAccessor.HttpContext?.Items["client"] as UserModel;
-            var shop = await _shopRepository.GetById(client.Id);
+            if (client == null)
+                throw new Exception("Пользователь не авторизован");
+
+            var shopSession = await _shopSessionRepository.GetId(client.Id);
+            ShopsModel? shop;
+
+            if (shopSession != null)
+                shop = await _shopRepository.GetByIdOnly(shopSession.ShopId, token);
+            else
+                shop = await _shopRepository.GetByOwnerId(client.Id, token);
+
             if (shop == null)
-            {
                 throw new Exception("Магазин не найден");
-            }
 
             var product = await _productRepository.ProductGetById(id, shop.Id);
             if (product == null)
-            {
                 throw new Exception("Такого товара нету");
-            }
+
             var productPhoto = await _productRepository.ProductPhotoGetById(id);
             var productColor = await _productRepository.ProductColorGetById(id);
             var productSize = await _productRepository.ProductSizeGetById(id);
-            var products = new ProductByIdDto
+
+            return new ProductByIdDto
             {
                 Name = product.Name,
                 Description = product.Description,
@@ -104,20 +124,25 @@ namespace MarufMallForShop.Services
                 Sizes = productSize.Select(x => x.Size).ToList(),
                 Colors = productColor.Select(x => x.Color).ToList()
             };
-            return products;
         }
         public async Task<List<ProductGetAllDto>> GetAllProductsAsync(int page, int pageSize, CancellationToken token = default)
         {
             var client = _httpContextAccessor.HttpContext?.Items["client"] as UserModel;
+            if (client == null)
+                throw new Exception("Пользователь не авторизован");
 
-            var shop = await _shopRepository.GetById(client.Id);
+            var shopSession = await _shopSessionRepository.GetId(client.Id);
+            ShopsModel? shop;
+
+            if (shopSession != null)
+                shop = await _shopRepository.GetByIdOnly(shopSession.ShopId, token);
+            else
+                shop = await _shopRepository.GetByOwnerId(client.Id, token);
+
             if (shop == null)
-            {
                 throw new KeyNotFoundException("Магазин не найден");
-            }
 
             var products = await _productRepository.ProductGetAll(shop.Id, page, pageSize, token);
-
             return products;
         }
     }

@@ -31,8 +31,12 @@ namespace MarufMallForShop.Controllers
 
 
         [HttpPost("login-by-login-password")]
-        public async Task<ApiResponse> LoginByPasswordAndLogin(string login, string password, string hashId, CancellationToken token = default) =>
-            await _shopService.CheckByLoginAndPassword(login, password, hashId, token);
+        [TypeFilter(typeof(CheckClientFilter))]
+        public async Task<ApiResponse> LoginByPasswordAndLogin(
+            [FromHeader(Name = "DeviceId")] string? deviceId,
+            [FromHeader(Name = "HashCode")] string? hashId, 
+            CheckShopDto dto, CancellationToken token = default) =>
+            await _shopService.CheckByLoginAndPassword(dto, token);
 
 
         [HttpGet("get-by-hashId")]
@@ -49,7 +53,7 @@ namespace MarufMallForShop.Controllers
         public async Task<ApiResponse> UpdateShopById(
             [FromHeader(Name = "DeviceId")] string? deviceId,
             [FromHeader(Name = "HashCode")] string? hashId,
-            [FromBody] UpdateShopDto dto,
+            [FromForm] UpdateShopDto dto,
             CancellationToken token = default) =>
             await _shopService.UpdateShopById(dto, token);
     }

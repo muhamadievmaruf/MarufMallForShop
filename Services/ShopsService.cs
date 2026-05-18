@@ -70,31 +70,42 @@ namespace MarufMallForShop.Services
             response.Comment = "Магазин создан успешно";
             return response;
         }
-        public async Task<ApiResponse> CheckByLoginAndPassword(string login, string password, string hashId, CancellationToken token = default)
+        public async Task<ApiResponse> CheckByLoginAndPassword(CheckShopDto dto, CancellationToken token = default)
         {
             var response = new ApiResponse();
             response.Code = ApiErrorCodes.Failed;
-
-            var shop = await _shopRepository.GetByLoginAsync(login);
+            var client = _httpContextAccessor.HttpContext?.Items["client"] as UserModel;
+            if (client == null)
+            {
+                response.Comment = "Пользователь не авторизован";
+                return response;
+            }
+            var shop = await _shopRepository.GetByLoginAsync(dto.Login);
             if (shop == null)
             {
                 response.Comment = "Такого логина нету";
                 return response;
             }
 
-            var passwordHash = _functionsHelper.GetSHA1String(password);
+            var passwordHash = _functionsHelper.GetSHA1String(dto.Password);
             if (shop.Password != passwordHash)
             {
                 response.Code = ApiErrorCodes.Failed;
                 response.Comment = "Неверный пароль";
                 return response;
             }
-            var Device = await _deviceRepository.GetByAlltHashId(hashId);
+            var device = await _deviceRepository.GetById(client.Id);
+            if (device == null)
+            {
+                response.Comment = "Устройство не найдено";
+                return response;
+            }
             var session = new ShopSessionModel
             {
                 ShopId = shop.Id,
-                DeviceId = Device.DeviceId,
-                HashId = Device.HashId,
+                DeviceId =client.Id,
+                Device = device.DeviceId,
+                HashId = device.HashId,
             };
             await _shopSessionRepository.CreateShopSessionAsync(session);
 
@@ -102,16 +113,24 @@ namespace MarufMallForShop.Services
             response.Comment = "Успешный вход";
             return response;
         }
-        public async Task<ShopDtoByGet> GetByIdShop( CancellationToken token = default)
+        public async Task<ShopDtoByGet> GetByIdShop(CancellationToken token = default)
         {
             var client = _httpContextAccessor.HttpContext?.Items["client"] as UserModel;
-            var shop = await _shopRepository.GetById(client.Id);
-            if (shop == null)
-            {
-                throw new Exception("Магазин не найден");
-            }
+            if (client == null)
+                throw new Exception("Пользователь не авторизован");
 
-            var getShop = new ShopDtoByGet
+            var shopSession = await _shopSessionRepository.GetId(client.Id);
+            ShopsModel? shop;
+
+            if (shopSession != null)
+                shop = await _shopRepository.GetByIdOnly(shopSession.ShopId, token);
+            else
+                shop = await _shopRepository.GetByOwnerId(client.Id, token);
+
+            if (shop == null)
+                throw new Exception("Магазин не найден");
+
+            return new ShopDtoByGet
             {
                 Id = shop.Id,
                 Name = shop.Name,
@@ -119,23 +138,27 @@ namespace MarufMallForShop.Services
                 Address = shop.Address,
                 PhotoUrl = shop.PhotoUrl
             };
-            return getShop;
         }
         public async Task<ApiResponse> UpdateShopById(UpdateShopDto dto, CancellationToken token = default)
         {
             var response = new ApiResponse();
             response.Code = ApiErrorCodes.Failed;
-
             await _updateShopValidator.ValidateAndThrowAsync(dto, token);
-            var client = _httpContextAccessor.HttpContext?.Items["client"] as UserModel;
 
+            var client = _httpContextAccessor.HttpContext?.Items["client"] as UserModel;
             if (client == null)
             {
                 response.Comment = "Пользователь не авторизован";
                 return response;
             }
 
-            var shop = await _shopRepository.GetById(client.Id, token);
+            var shopSession = await _shopSessionRepository.GetId(client.Id);
+            ShopsModel? shop;
+
+            if (shopSession != null)
+                shop = await _shopRepository.GetByIdOnly(shopSession.ShopId, token);
+            else
+                shop = await _shopRepository.GetByOwnerId(client.Id, token);
 
             if (shop == null)
             {
@@ -143,21 +166,32 @@ namespace MarufMallForShop.Services
                 return response;
             }
 
-            Console.WriteLine($"ShopUserId: {shop.UserId}");
-            Console.WriteLine($"ClientId: {client.Id}");
+            bool isOwner = shop.UserId == client.Id;
+            bool isEmployee = shopSession != null && shopSession.ShopId == shop.Id;
 
-            if (shop.UserId != client.Id)
+            if (!isOwner && !isEmployee)
             {
                 response.Comment = "Нет доступа";
                 return response;
             }
-            var model = dto.UpdateShopDtoToShopModel();
+
+            string photoUrl = null;
+            if (dto.Photo != null)
+            {
+                photoUrl = await _cloudinaryService.UploadImageAsync(dto.Photo);
+            }
+            var model = new ShopsModel { 
+                Id = shop.Id,
+                Name = dto.Name,
+                Description = dto.Description,
+                Address = dto.Address,
+                PhotoUrl = photoUrl
+            };
 
             bool updated = await _shopRepository.UpdateShopAsync(model, token);
-
             if (!updated)
             {
-                response.Comment = "Ошибка";
+                response.Comment = "Ошибка обновления";
                 return response;
             }
 

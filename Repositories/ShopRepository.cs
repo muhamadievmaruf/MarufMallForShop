@@ -50,7 +50,7 @@ namespace MarufMallForShop.Repositories
             return await conn.QueryFirstOrDefaultAsync<ShopsModel>(
                 new CommandDefinition(sql, new { Login = login }, cancellationToken: token));
         }
-        public async Task<ShopsModel?> GetById(int clientId, CancellationToken token = default)
+        public async Task<ShopsModel?> GetById(int clientId,int id, CancellationToken token = default)
         {
             using var conn = await _db.CreateConnectionAsync(token);
 
@@ -61,10 +61,10 @@ namespace MarufMallForShop.Repositories
                                 address AS Address,
                                 photo_url AS PhotoUrl,
                                 user_id AS UserId
-                                FROM shops WHERE user_id = @ClientId";
+                                FROM shops WHERE user_id = @ClientId OR id = @Id";
 
             return await conn.QueryFirstOrDefaultAsync<ShopsModel>(
-            new CommandDefinition(sql, new { ClientId = clientId }, cancellationToken: token));
+            new CommandDefinition(sql, new { ClientId = clientId, Id = id }, cancellationToken: token));
         }
         public async Task<bool> UpdateShopAsync(ShopsModel model, CancellationToken token = default)
         {
@@ -102,6 +102,29 @@ namespace MarufMallForShop.Repositories
             var sql = $"UPDATE shops SET {string.Join(", ", setClauses)} WHERE id = @Id";
             var affectedRows = await conn.ExecuteAsync(new CommandDefinition(sql, parameters, cancellationToken: token));
             return affectedRows > 0;
+        }
+        public async Task<ShopsModel?> GetByIdOnly(int shopId, CancellationToken token = default)
+        {
+            using var conn = await _db.CreateConnectionAsync(token);
+            const string sql = @"SELECT 
+                        id AS Id,
+                        name AS Name,
+                        description AS Description,
+                        address AS Address,
+                        photo_url AS PhotoUrl,
+                        user_id AS UserId
+                        FROM shops WHERE id = @ShopId";
+            return await conn.QueryFirstOrDefaultAsync<ShopsModel>(
+                new CommandDefinition(sql, new { ShopId = shopId }, cancellationToken: token));
+        }
+        public async Task<ShopsModel?> GetByOwnerId(int clientId, CancellationToken token = default)
+        {
+            using var conn = await _db.CreateConnectionAsync(token);
+            const string sql = @"SELECT id AS Id, name AS Name, description AS Description,
+                        address AS Address, photo_url AS PhotoUrl, user_id AS UserId
+                        FROM shops WHERE user_id = @ClientId";
+            return await conn.QueryFirstOrDefaultAsync<ShopsModel>(
+                new CommandDefinition(sql, new { ClientId = clientId }, cancellationToken: token));
         }
     }
 }

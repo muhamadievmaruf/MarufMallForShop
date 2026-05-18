@@ -19,17 +19,25 @@ namespace MarufMallForShop.Repositories
 
             const string sql = @"INSERT INTO shop_sessions
                                    (
-                                        shop_id, device_id, hash_id
+                                        shop_id, device_id, hash_id, device
                                     )
                               VALUES
                                    (
-                                       @ShopId, @DeviceId, @HashId
+                                       @ShopId, @DeviceId, @HashId, @Device
                                    )
                                     RETURNING id;";
 
             var userId = await conn.ExecuteScalarAsync<int>(new CommandDefinition(sql, model, cancellationToken: token));
 
             return userId;
+        }
+        public async Task<ShopSessionModel?> GetId (int deviceId, CancellationToken token = default)
+        {
+            using var conn = await _db.CreateConnectionAsync(token);
+            const string sql = @"SELECT shop_id AS ShopId FROM shop_sessions WHERE device_id = @DeviceId";
+            return await conn.QueryFirstOrDefaultAsync<ShopSessionModel>(
+               new CommandDefinition(sql, new { DeviceId = deviceId }, cancellationToken: token));
+
         }
     }
 }

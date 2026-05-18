@@ -21,11 +21,9 @@ namespace MarufMallForShop.Mappers
         {
             return new ShopsModel
             {
-                Id = updateShopDto.Id,
                 Name = updateShopDto.Name,
                 Description = updateShopDto.Description,
                 Address = updateShopDto.Address,
-                PhotoUrl = updateShopDto.PhotoUrl,
             };
         }
     }

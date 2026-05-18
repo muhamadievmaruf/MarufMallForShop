@@ -6,7 +6,7 @@
         public string Description { get; set; }
         public decimal Price { get; set; }  
 
-        public List<string> Photos { get; set; }
+        public List<IFormFile> Photos { get; set; }
         public List<string> Sizes { get; set; }
         public List<string> Colors { get; set; }
     }

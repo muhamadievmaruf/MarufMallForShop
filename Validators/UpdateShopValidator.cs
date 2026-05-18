@@ -7,8 +7,6 @@ namespace MarufMallForShop.Validators
     {
         public UpdateShopValidator()
         {
-            RuleFor(x => x.Id)
-                .GreaterThan(0).WithMessage("Некорректный Id");
 
             RuleFor(x => x.Name)
                 .MinimumLength(2).WithMessage("Название минимум 2 символа")
