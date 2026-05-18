@@ -198,12 +198,6 @@ namespace MarufMallForShop.Services
             var response = new ApiResponse();
             response.Code = ApiErrorCodes.Failed;
 
-            var client = _httpContextAccessor.HttpContext?.Items["client"] as UserModel;
-            if (client == null)
-            {
-                response.Comment = "Пользователь не авторизован";
-                return response;
-            }
             password = _functionsHelper.GetSHA1String(password);
 
             var checkuser = await _userRepository.CheckForLoginAndPassword(login, password, token);
@@ -220,7 +214,7 @@ namespace MarufMallForShop.Services
                 response.Comment = "Такого пользователя нету";
                 return response;
             }
-            var device = await _deviceRepository.GetById(client.Id);
+            var device = await _deviceRepository.GetById(checkuser.Id);
             if (device == null)
             {
                 response.Comment = "Устройство не найдено";
