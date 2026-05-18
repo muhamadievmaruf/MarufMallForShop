@@ -2,6 +2,7 @@
 using Asp.Versioning;
 using log4net;
 using MarufMallForShop.Dtos;
+using MarufMallForShop.Filters;
 using MarufMallForShop.Helpers;
 using MarufMallForShop.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -31,7 +32,11 @@ namespace MarufMallForShop.Controlers
         public async Task<ApiResponse> ResendOtpAsync(ResendOtpDto dto, CancellationToken token = default) =>
             await _userService.ResendOtp(dto, token);
         [HttpPost("check-login-password")]
-        public async Task<ApiResponse> CheckFroLoginAndPassword(string login, string password, CancellationToken token = default) =>
+        [TypeFilter(typeof(CheckClientFilter))]
+        public async Task<ApiResponse> CheckFroLoginAndPassword(
+            [FromHeader(Name = "DeviceId")] string? deviceId,
+            [FromHeader(Name = "HashCode")] string? hashId, 
+            string login, string password, CancellationToken token = default) =>
             await _userService.CheckForLoginAndPassword(login, password, token);
     }
 }

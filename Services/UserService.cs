@@ -18,18 +18,21 @@ namespace MarufMallForShop.Services
         private OtpRepository _otpRepository;
         private IValidator<CreateClientDto> _createUserValidator;
         private FunctionsHelper _functionsHelper;
+        private IHttpContextAccessor _httpContextAccessor;
         public UserService(
              UserRepository userRepository,
              FunctionsHelper functionsHelper,
              IValidator<CreateClientDto> createUserValidator,
              DeviceRepository deviceRepository,
-             OtpRepository otpRepository)
+             OtpRepository otpRepository,
+             IHttpContextAccessor httpContextAccessor)
         {
             _createUserValidator = createUserValidator;
             _userRepository = userRepository;
             _functionsHelper = functionsHelper;
             _deviceRepository = deviceRepository;
             _otpRepository = otpRepository;
+            _httpContextAccessor = httpContextAccessor;
         }
 
         public async Task<ApiResponse> CreateUserAsync(CreateClientDto dto, CancellationToken token = default)
@@ -146,7 +149,6 @@ namespace MarufMallForShop.Services
 
                 await _userRepository.ChangeIsActive(dto.PhoneNumber);
             }
-
             return response;
         }
 
@@ -196,6 +198,12 @@ namespace MarufMallForShop.Services
             var response = new ApiResponse();
             response.Code = ApiErrorCodes.Failed;
 
+            var client = _httpContextAccessor.HttpContext?.Items["client"] as UserModel;
+            if (client == null)
+            {
+                response.Comment = "Пользователь не авторизован";
+                return response;
+            }
             password = _functionsHelper.GetSHA1String(password);
 
             var checkuser = await _userRepository.CheckForLoginAndPassword(login, password, token);
@@ -212,9 +220,17 @@ namespace MarufMallForShop.Services
                 response.Comment = "Такого пользователя нету";
                 return response;
             }
+            var device = await _deviceRepository.GetById(client.Id);
+            if (device == null)
+            {
+                response.Comment = "Устройство не найдено";
+                return response;
+            }
 
             response.Code = ApiErrorCodes.Success;
             response.Comment = "Успешно зашли в свой аккаунт";
+            response.Params.Add(new Param { Name = "DeviceId", Value = device.DeviceId });
+            response.Params.Add(new Param { Name = "HashId", Value = device.HashId });
             return response;
         }
         public async Task<UserModel?> CheckClientAsync(string deviceId,string hash)
