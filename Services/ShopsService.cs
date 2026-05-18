@@ -111,6 +111,8 @@ namespace MarufMallForShop.Services
 
             response.Code = ApiErrorCodes.Success;
             response.Comment = "Успешный вход";
+            response.Params.Add(new Param { Name = "DeviceId", Value = device.DeviceId });
+            response.Params.Add(new Param { Name = "HashId", Value = device.HashId });
             return response;
         }
         public async Task<ShopDtoByGet> GetByIdShop(CancellationToken token = default)
