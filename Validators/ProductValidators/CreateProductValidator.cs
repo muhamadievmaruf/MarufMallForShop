@@ -1,7 +1,7 @@
 ﻿using FluentValidation;
 using MarufMallForShop.Dtos;
 
-namespace MarufMallForShop.Validators
+namespace MarufMallForShop.Validators.ProductValidators
 {
     public class CreateProductValidator : AbstractValidator<CreateProductDto>
     {

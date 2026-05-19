@@ -1,7 +1,9 @@
 ﻿using Dapper;
 using MarufMallForShop.Dtos;
+using MarufMallForShop.Helpers;
 using MarufMallForShop.Interface;
 using MarufMallForShop.Models;
+using System.Reflection;
 
 namespace MarufMallForShop.Repositories
 {
@@ -136,5 +138,137 @@ namespace MarufMallForShop.Repositories
 
             return result.ToList();
         }
+        public async Task<bool> UpdateProductAsync(ProductModel model, CancellationToken token = default)
+        {
+            using var conn = await _db.CreateConnectionAsync(token);
+            var setClauses = new List<string>();
+            var parameters = new DynamicParameters();
+            parameters.Add("id", model.Id);
+
+            if (!string.IsNullOrWhiteSpace(model.Name))
+            {
+                setClauses.Add("name = @Name");
+                parameters.Add("Name", model.Name);
+            }
+            if (!string.IsNullOrWhiteSpace(model.Description))
+            {
+                setClauses.Add("description = @Description");
+                parameters.Add("Description", model.Description);
+            }
+            if (model.Discount > 0)
+            {
+                setClauses.Add("discount = @Discount");
+                setClauses.Add("is_discount = @IsDiscount");
+                parameters.Add("Discount", model.Discount);
+                parameters.Add("IsDiscount", true);
+            }
+            else if (model.Discount == 0)
+            {
+                setClauses.Add("discount = @Discount");
+                setClauses.Add("is_discount = @IsDiscount");
+                parameters.Add("Discount", 0);
+                parameters.Add("IsDiscount", false);
+            }
+            if (model.Price > 0)
+            {
+                setClauses.Add("price = @Price");
+                parameters.Add("Price", model.Price);
+            }
+
+            if (!setClauses.Any())
+            {
+                return false;
+            }
+
+            var sql = $"UPDATE products SET {string.Join(", ", setClauses)} WHERE id = @Id";
+            var affectedRows = await conn.ExecuteAsync(new CommandDefinition(sql, parameters, cancellationToken: token));
+            return affectedRows > 0;
+        }
+        public async Task<bool> DeletePhotosExceptAsync(int productId, List<int> keepIds, CancellationToken token = default)
+        {
+            using var conn = await _db.CreateConnectionAsync(token);
+
+            if (keepIds == null || !keepIds.Any())
+            {
+                var result = await conn.ExecuteAsync(new CommandDefinition(
+                    "DELETE FROM product_photos WHERE product_id = @ProductId",
+                    new { ProductId = productId }, cancellationToken: token));
+                return result > 0;
+            }
+            else
+            {
+                var result = await conn.ExecuteAsync(new CommandDefinition(
+                    "DELETE FROM product_photos WHERE product_id = @ProductId AND id != ALL(@KeepIds)",
+                    new { ProductId = productId, KeepIds = keepIds.ToArray() }, cancellationToken: token));
+                return result > 0;
+            }
+        }
+        public async Task<bool> DeleteSizesExceptAsync(int productId, List<int> keepIds, CancellationToken token = default)
+        {
+            using var conn = await _db.CreateConnectionAsync(token);
+
+            if (keepIds == null || !keepIds.Any())
+            {
+                var result = await conn.ExecuteAsync(new CommandDefinition(
+                    "DELETE FROM product_sizes WHERE product_id = @ProductId",
+                    new {ProductId = productId }, cancellationToken: token));
+                return result > 0;
+            }
+            else
+            {
+                var result = await conn.ExecuteAsync(new CommandDefinition(
+                    "DELETE FROM product_sizes WHERE product_id = @ProductId AND id != ALL(@KeepIds)",
+                    new {ProductId = productId, KeepIds = keepIds.ToArray()}, cancellationToken: token));
+                return result > 0;
+            }
+        }
+        public async Task<bool> DeleteColorsExceptAsync(int productId, List<int> keepIds, CancellationToken token = default)
+        {
+            using var conn = await _db.CreateConnectionAsync(token);
+
+            if (keepIds == null || !keepIds.Any())
+            {
+                var result = await conn.ExecuteAsync(new CommandDefinition(
+                    "DELETE FROM product_colors WHERE product_id = @ProductId",
+                    new { ProductId = productId }, cancellationToken: token));
+                return result > 0;
+            }
+            else
+            {
+                var result = await conn.ExecuteAsync(new CommandDefinition(
+                    "DELETE FROM product_colors WHERE product_id = @ProductId AND id != ALL(@KeepIds)",
+                    new { ProductId = productId, KeepIds = keepIds.ToArray() }, cancellationToken: token));
+                return result > 0;
+            }
+        }
+        public async Task<bool> DeleteProductAsync(int productId, CancellationToken token = default)
+        {
+            using var conn = await _db.CreateConnectionAsync(token);
+            const string sql = "DELETE FROM products WHERE id = @Id";
+            var result = await conn.ExecuteAsync(new CommandDefinition(sql, new { Id = productId }, cancellationToken: token));
+            return result > 0;
+        }
+        public async Task<bool> DeleteProductColor(int productId, CancellationToken token = default)
+        {
+            using var conn = await _db.CreateConnectionAsync(token);
+            const string sql = "DELETE FROM product_colors WHERE product_id = @ProductId";
+            var result = await conn.ExecuteAsync(new CommandDefinition(sql, new {ProductId =  productId}, cancellationToken: token));
+            return result > 0;
+        }
+        public async Task<bool> DeleteProductSize(int productId, CancellationToken token = default)
+        {
+            using var conn = await _db.CreateConnectionAsync(token);
+            const string sql = "DELETE FROM product_sizes WHERE product_id = @ProductId";
+            var result = await conn.ExecuteAsync(new CommandDefinition(sql, new {ProductId = productId}, cancellationToken: token));
+            return result > 0;
+        }
+        public async Task<bool> DeleteProductPhoto(int productId, CancellationToken token = default)
+        {
+            using var conn = await _db.CreateConnectionAsync(token);
+            const string sql = "DELETE FROM product_photos WHERE product_id = @ProductId";
+            var result = await conn.ExecuteAsync(new CommandDefinition(sql, new { ProductId = productId }, cancellationToken: token));
+            return result > 0;
+        }
+
     }
 }

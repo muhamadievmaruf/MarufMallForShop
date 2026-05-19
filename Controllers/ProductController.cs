@@ -41,5 +41,46 @@ namespace MarufMallForShop.Controllers
             [FromQuery] int pageSize = 20,
             CancellationToken token = default) =>
             await _productService.GetAllProductsAsync(page, pageSize, token);
+        [HttpPut("update-product")]
+        [TypeFilter(typeof(CheckClientFilter))]
+        public async Task<ApiResponse> UpdateProductAsync(
+            [FromHeader(Name = "DeviceId")] string? deviceId,
+            [FromHeader(Name = "HashCode")] string? hashId,
+            UpdateProductDto dto,
+            CancellationToken token = default) =>
+            await _productService.UpdateProductAsync(dto, token);
+        [HttpPut("update-product-photos")]
+        [TypeFilter(typeof(CheckClientFilter))]
+        public async Task<ApiResponse> UpdateProductPhotosAsync(
+            [FromHeader(Name = "DeviceId")] string? deviceId,
+            [FromHeader(Name = "HashCode")] string? hashId,
+            UpdateProductPhotosDto dto,
+            CancellationToken token = default) =>
+            await _productService.UpdateProductPhotosAsync(dto, token);
+        [HttpPut("update-product-sizes")]
+        [TypeFilter(typeof(CheckClientFilter))]
+        public async Task<ApiResponse> UpdateProductSizeAsync(
+            [FromHeader(Name = "DeviceId")] string? deviceId,
+            [FromHeader(Name = "HashCode")] string? hashId,
+            [FromBody]UpdateProductSizesDto dto,
+            CancellationToken token = default) =>
+            await _productService.UpdateProductSizeAsync(dto, token);
+        [HttpPut("update-product-colors")]
+        [TypeFilter(typeof(CheckClientFilter))]
+        public async Task<ApiResponse> UpdateProductColorAsync(
+            [FromHeader(Name = "DeviceId")] string? deviceId,
+            [FromHeader(Name = "HashCode")] string? hashId,
+            [FromBody]UpdateProductColorsDto dto,
+            CancellationToken token = default) =>
+            await _productService.UpdateProductColorAsync(dto, token);
+        [HttpDelete("delete-product")]
+        [TypeFilter(typeof(CheckClientFilter))]
+        public async Task<ApiResponse> DeleteProductAsync(
+            [FromHeader(Name = "DeviceId")] string? deviceId,
+            [FromHeader(Name = "HashCode")] string? hashId,
+            int productId,
+            CancellationToken token = default) =>
+            await _productService.DeleteProductAsync(productId, token);
+
     }
 }

@@ -12,12 +12,13 @@ namespace MarufMallForShop.Services
         private ProductRepository _productRepository;
         private ShopRepository _shopRepository;
         private IValidator<CreateProductDto> _createProductValidator;
+        private IValidator<UpdateProductDto> _updateProductValidator;
         private IHttpContextAccessor _httpContextAccessor;
         private ShopSessionRepository _shopSessionRepository;
         private readonly CloudinaryService _cloudinaryService;
         public ProductService(ProductRepository productRepository, IValidator<CreateProductDto> createProductValidator, 
             IHttpContextAccessor httpContextAccessor, ShopRepository shopRepository,ShopSessionRepository shopSessionRepository,
-            CloudinaryService cloudinaryService)
+            CloudinaryService cloudinaryService,IValidator<UpdateProductDto> updateProductValidator)
         {
             _productRepository = productRepository;
             _createProductValidator = createProductValidator;
@@ -25,6 +26,7 @@ namespace MarufMallForShop.Services
             _shopRepository = shopRepository;
             _shopSessionRepository = shopSessionRepository;
             _cloudinaryService = cloudinaryService;
+            _updateProductValidator = updateProductValidator;
         }
         public async Task<ApiResponse> CreateProductAsync(CreateProductDto dto, CancellationToken token = default)
         {
@@ -120,9 +122,22 @@ namespace MarufMallForShop.Services
                 Price = product.Price,
                 Discount = product.Discount,
                 IsDiscount = product.IsDiscount,
-                Photos = productPhoto.Select(x => x.PhotoUrl).ToList(),
-                Sizes = productSize.Select(x => x.Size).ToList(),
-                Colors = productColor.Select(x => x.Color).ToList()
+                Photos = productPhoto.Select(x => new ProductPhotoDto
+                {
+                    Id = x.Id,
+                    PhotoUrl = x.PhotoUrl,
+                    IsMain = x.IsMain
+                }).ToList(),
+                Sizes = productSize.Select(x => new ProductSizeDto
+                {
+                    Id = x.Id,
+                    Size = x.Size
+                }).ToList(),
+                Colors = productColor.Select(x => new ProductColorDto
+                {
+                    Id = x.Id,
+                    Color = x.Color
+                }).ToList()
             };
         }
         public async Task<List<ProductGetAllDto>> GetAllProductsAsync(int page, int pageSize, CancellationToken token = default)
@@ -144,6 +159,279 @@ namespace MarufMallForShop.Services
 
             var products = await _productRepository.ProductGetAll(shop.Id, page, pageSize, token);
             return products;
+        }
+        public async Task<ApiResponse> UpdateProductAsync(UpdateProductDto dto, CancellationToken token = default)
+        {
+            var response = new ApiResponse();
+            response.Code = ApiErrorCodes.Failed;
+            await _updateProductValidator.ValidateAndThrowAsync(dto, token);
+
+            var client = _httpContextAccessor.HttpContext?.Items["client"] as UserModel;
+            if (client == null)
+            {
+                response.Comment = "Пользователь не авторизован";
+                return response;
+            }
+
+            var shopSession = await _shopSessionRepository.GetId(client.Id);
+            ShopsModel? shop;
+
+            if (shopSession != null)
+                shop = await _shopRepository.GetByIdOnly(shopSession.ShopId, token);
+            else
+                shop = await _shopRepository.GetByOwnerId(client.Id, token);
+
+            if (shop == null)
+            {
+                response.Comment = "Магазин не найден";
+                return response;
+            }
+
+            bool isOwner = shop.UserId == client.Id;
+            bool isEmployee = shopSession != null && shopSession.ShopId == shop.Id;
+
+            if (!isOwner && !isEmployee)
+            {
+                response.Comment = "Нет доступа";
+                return response;
+            }
+
+            var model = new ProductModel
+            {
+                Id = dto.Id,
+                Name = dto.Name,
+                Description = dto.Description,
+                Price = dto.Price,
+                Discount = dto.Discount,
+            };
+
+            bool updated = await _productRepository.UpdateProductAsync(model, token);
+            if (!updated)
+            {
+                response.Comment = "Ошибка обновления";
+                return response;
+            }
+
+            response.Code = ApiErrorCodes.Success;
+            response.Comment = "Успешно обновлено";
+            return response;
+        }
+        public async Task<ApiResponse> UpdateProductPhotosAsync(UpdateProductPhotosDto dto, CancellationToken token = default)
+        {
+            var response = new ApiResponse();
+            response.Code = ApiErrorCodes.Failed;
+
+            var client = _httpContextAccessor.HttpContext?.Items["client"] as UserModel;
+            if (client == null)
+            {
+                response.Comment = "Пользователь не авторизован";
+                return response;
+            }
+            
+            var shopSession = await _shopSessionRepository.GetId(client.Id);
+            ShopsModel? shop;
+            if (shopSession != null)
+            {
+                shop = await _shopRepository.GetByIdOnly(shopSession.ShopId, token);
+            }
+            else
+            {
+                shop = await _shopRepository.GetByOwnerId(client.Id, token);
+            }
+
+            if (shop == null)
+            {
+                response.Comment = "Магазин не найден";
+                return response;
+            }
+
+            bool isOwner = shop.UserId == client.Id;
+            bool isEmployee = shopSession != null && shopSession.ShopId == shop.Id;
+            if (!isOwner && !isEmployee)
+            {
+                response.Comment = "Нет доступа";
+                return response;
+            }
+
+            var allPhotos = await _productRepository.ProductPhotoGetById(dto.ProductId);
+            bool hasMain = allPhotos.Any(x => x.IsMain && dto.ExistingPhotoIds.Contains(x.Id));
+
+            // Удалить фото которых нет в ExistingPhotoIds
+            await _productRepository.DeletePhotosExceptAsync(dto.ProductId, dto.ExistingPhotoIds, token);
+
+            // Добавить новые фото
+            if (dto.NewPhotos != null && dto.NewPhotos.Any())
+            {
+                bool isFirst = !hasMain;
+                foreach (var photo in dto.NewPhotos)
+                {
+                    string photoUrl = await _cloudinaryService.UploadImageAsync(photo);
+                    await _productRepository.CreateProductPhotos(new ProductPhotosModel
+                    {
+                        ProductId = dto.ProductId,
+                        PhotoUrl = photoUrl,
+                        IsMain = isFirst
+                    }, token);
+                    isFirst = false;
+                }
+            }
+
+            response.Code = ApiErrorCodes.Success;
+            response.Comment = "Фото обновлены";
+            return response;
+        }
+        public async Task<ApiResponse> UpdateProductSizeAsync(UpdateProductSizesDto dto, CancellationToken token = default)
+        {
+            var response = new ApiResponse();
+            response.Code = ApiErrorCodes.Failed;
+
+            var client = _httpContextAccessor.HttpContext?.Items["client"] as UserModel;
+            if (client == null)
+            {
+                response.Comment = "Пользователь не авторизован";
+                return response;
+            }
+            var shopSession = await _shopSessionRepository.GetId(client.Id);
+            ShopsModel? shop;
+            if (shopSession != null)
+            {
+                shop = await _shopRepository.GetByIdOnly(shopSession.ShopId, token);
+            }
+            else
+            {
+                shop = await _shopRepository.GetByOwnerId(client.Id, token);
+            }
+
+            if (shop == null)
+            {
+                response.Comment = "Магазин не найден";
+                return response;
+            }
+
+            bool isOwner = shop.UserId == client.Id;
+            bool isEmployee = shopSession != null && shopSession.ShopId == shop.Id;
+            if (!isOwner && !isEmployee)
+            {
+                response.Comment = "Нет доступа";
+                return response;
+            }
+            await _productRepository.DeleteSizesExceptAsync(dto.ProductId, dto.ExistingSizeIds, token);
+            // Добавить новые фото
+            if (dto.Sizes != null && dto.Sizes.Any())
+            {
+                foreach (var size in dto.Sizes)
+                {
+                    await _productRepository.CreateProductSize(new ProductSizesModel
+                    {
+                        ProductId = dto.ProductId,
+                        Size = size
+                    }, token);
+                }
+            }
+
+            response.Code = ApiErrorCodes.Success;
+            response.Comment = "Размеры обновлены";
+            return response;
+        }
+        public async Task<ApiResponse> UpdateProductColorAsync(UpdateProductColorsDto dto, CancellationToken token = default)
+        {
+            var response = new ApiResponse();
+            response.Code = ApiErrorCodes.Failed;
+
+            var client = _httpContextAccessor.HttpContext?.Items["client"] as UserModel;
+            if (client == null)
+            {
+                response.Comment = "Пользователь не авторизован";
+                return response;
+            }
+            var shopSession = await _shopSessionRepository.GetId(client.Id);
+            ShopsModel? shop;
+            if (shopSession != null)
+            {
+                shop = await _shopRepository.GetByIdOnly(shopSession.ShopId, token);
+            }
+            else
+            {
+                shop = await _shopRepository.GetByOwnerId(client.Id, token);
+            }
+
+            if (shop == null)
+            {
+                response.Comment = "Магазин не найден";
+                return response;
+            }
+
+            bool isOwner = shop.UserId == client.Id;
+            bool isEmployee = shopSession != null && shopSession.ShopId == shop.Id;
+            if (!isOwner && !isEmployee)
+            {
+                response.Comment = "Нет доступа";
+                return response;
+            }
+            await _productRepository.DeleteColorsExceptAsync(
+                    dto.ProductId,
+                    dto.ExistingColorsIds ?? new List<int>(),
+                    token);
+            // Добавить новые фото
+            if (dto.Colors != null && dto.Colors.Any())
+            {
+                foreach (var color in dto.Colors)
+                {
+                    await _productRepository.CreateProductColor(new ProductColorModel
+                    {
+                        ProductId = dto.ProductId,
+                        Color = color
+                    }, token);
+                }
+            }
+
+            response.Code = ApiErrorCodes.Success;
+            response.Comment = "Цвета обновлены";
+            return response;
+        }
+        public async Task<ApiResponse> DeleteProductAsync(int productId, CancellationToken token = default)
+        {
+            var response = new ApiResponse();
+            response.Code = ApiErrorCodes.Failed;
+
+            var client = _httpContextAccessor.HttpContext?.Items["client"] as UserModel;
+            if (client == null)
+            {
+                response.Comment = "Пользователь не авторизован";
+                return response;
+            }
+            var shopSession = await _shopSessionRepository.GetId(client.Id);
+            ShopsModel? shop;
+            if (shopSession != null)
+            {
+                shop = await _shopRepository.GetByIdOnly(shopSession.ShopId, token);
+            }
+            else
+            {
+                shop = await _shopRepository.GetByOwnerId(client.Id, token);
+            }
+
+            if (shop == null)
+            {
+                response.Comment = "Магазин не найден";
+                return response;
+            }
+
+            bool isOwner = shop.UserId == client.Id;
+            bool isEmployee = shopSession != null && shopSession.ShopId == shop.Id;
+            if (!isOwner && !isEmployee)
+            {
+                response.Comment = "Нет доступа";
+                return response;
+            }
+            await _productRepository.DeleteProductAsync(productId, token);
+            await _productRepository.DeleteProductColor(productId, token);
+            await _productRepository.DeleteProductPhoto(productId, token);
+            await _productRepository.DeleteProductSize(productId, token);
+            response.Code = ApiErrorCodes.Success;
+            response.Comment = "Продукт удален!";
+            return response;
+
         }
     }
 }
