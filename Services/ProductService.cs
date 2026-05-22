@@ -16,9 +16,11 @@ namespace MarufMallForShop.Services
         private IHttpContextAccessor _httpContextAccessor;
         private ShopSessionRepository _shopSessionRepository;
         private readonly CloudinaryService _cloudinaryService;
+        private ProductCategoryRepository _productCategoryRepository;
         public ProductService(ProductRepository productRepository, IValidator<CreateProductDto> createProductValidator, 
             IHttpContextAccessor httpContextAccessor, ShopRepository shopRepository,ShopSessionRepository shopSessionRepository,
-            CloudinaryService cloudinaryService,IValidator<UpdateProductDto> updateProductValidator)
+            CloudinaryService cloudinaryService,IValidator<UpdateProductDto> updateProductValidator,
+            ProductCategoryRepository productCategoryRepository)
         {
             _productRepository = productRepository;
             _createProductValidator = createProductValidator;
@@ -27,6 +29,7 @@ namespace MarufMallForShop.Services
             _shopSessionRepository = shopSessionRepository;
             _cloudinaryService = cloudinaryService;
             _updateProductValidator = updateProductValidator;
+            _productCategoryRepository = productCategoryRepository;
         }
         public async Task<ApiResponse> CreateProductAsync(CreateProductDto dto, CancellationToken token = default)
         {
@@ -84,6 +87,14 @@ namespace MarufMallForShop.Services
                     ProductId = productId,
                     Size = size
                 }, token);
+            }
+            foreach (var categoryId in dto.CategoryId)
+            {
+                await _productCategoryRepository.CreateProductCategoryAsync(new ProductsCategoryModel
+                {
+                    ProductId = productId,
+                    CategoryId = categoryId,
+                });
             }
             response.Comment = "Успешно!";
             response.Code = ApiErrorCodes.Success; 
