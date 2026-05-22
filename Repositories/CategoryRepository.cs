@@ -71,5 +71,27 @@ namespace MarufMallForShop.Repositories
            )).ToList();
 
         }
+        public async Task<string?> GetNameById(int id, CancellationToken token = default)
+        {
+            using var conn = await _db.CreateConnectionAsync(token);
+            const string sql = @"SELECT
+                                    name AS Name 
+                                 FROM categories
+                                 WHERE id = @Id";
+            return await conn.QueryFirstOrDefaultAsync<string>(
+               new CommandDefinition(sql, new { Id = id }, cancellationToken: token));
+        }
+        public async Task<GetByIdCategoryDto?> GetById(int id, CancellationToken token = default)
+        {
+            using var conn = await _db.CreateConnectionAsync(token);
+            const string sql = @"SELECT 
+                                    id AS Id,
+                                    parent_id AS ParentId,
+                                    name AS Name
+                                FROM categories
+                                    WHERE id = @Id AND is_active = true";
+            return await conn.QueryFirstOrDefaultAsync<GetByIdCategoryDto>(
+               new CommandDefinition(sql, new { Id = id }, cancellationToken: token));
+        }
     }
 }

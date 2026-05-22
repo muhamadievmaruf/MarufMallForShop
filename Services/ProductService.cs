@@ -17,10 +17,11 @@ namespace MarufMallForShop.Services
         private ShopSessionRepository _shopSessionRepository;
         private readonly CloudinaryService _cloudinaryService;
         private ProductCategoryRepository _productCategoryRepository;
+        private CategoryRepository _categoryRepository;
         public ProductService(ProductRepository productRepository, IValidator<CreateProductDto> createProductValidator, 
             IHttpContextAccessor httpContextAccessor, ShopRepository shopRepository,ShopSessionRepository shopSessionRepository,
             CloudinaryService cloudinaryService,IValidator<UpdateProductDto> updateProductValidator,
-            ProductCategoryRepository productCategoryRepository)
+            ProductCategoryRepository productCategoryRepository, CategoryRepository categoryRepository)
         {
             _productRepository = productRepository;
             _createProductValidator = createProductValidator;
@@ -30,6 +31,7 @@ namespace MarufMallForShop.Services
             _cloudinaryService = cloudinaryService;
             _updateProductValidator = updateProductValidator;
             _productCategoryRepository = productCategoryRepository;
+            _categoryRepository = categoryRepository;
         }
         public async Task<ApiResponse> CreateProductAsync(CreateProductDto dto, CancellationToken token = default)
         {
@@ -125,6 +127,24 @@ namespace MarufMallForShop.Services
             var productPhoto = await _productRepository.ProductPhotoGetById(id);
             var productColor = await _productRepository.ProductColorGetById(id);
             var productSize = await _productRepository.ProductSizeGetById(id);
+            var productCategori = await _productCategoryRepository.GetByProductId(product.Id);
+
+            int? subcategoryId = null;
+            string? subcategoryName = null;
+            int? categoryId = null;
+            string? categoryName = null;
+
+            if (productCategori != null)
+            {
+                var category = await _categoryRepository.GetById(productCategori.CategoryId);
+                if (category != null)
+                {
+                    subcategoryId = category.Id;
+                    subcategoryName = category.Name;
+                    categoryId = category.ParentId;
+                    categoryName = await _categoryRepository.GetNameById(category.ParentId);
+                }
+            }
 
             return new ProductByIdDto
             {
@@ -133,6 +153,10 @@ namespace MarufMallForShop.Services
                 Price = product.Price,
                 Discount = product.Discount,
                 IsDiscount = product.IsDiscount,
+                SubcategoryId = subcategoryId,
+                SubcategoryName = subcategoryName,
+                CategoryId = categoryId,
+                CategoryName = categoryName,
                 Photos = productPhoto.Select(x => new ProductPhotoDto
                 {
                     Id = x.Id,
@@ -169,6 +193,22 @@ namespace MarufMallForShop.Services
                 throw new KeyNotFoundException("Магазин не найден");
 
             var products = await _productRepository.ProductGetAll(shop.Id, page, pageSize, token);
+
+            foreach (var product in products)
+            {
+                var productCategory = await _productCategoryRepository.GetByProductId(product.Id);
+                if (productCategory != null)
+                {
+                    var subcategory = await _categoryRepository.GetById(productCategory.CategoryId);
+                    if (subcategory != null)
+                    {
+                        product.CategoryId = subcategory.ParentId;
+                        product.CategoryName = await _categoryRepository.GetNameById(subcategory.ParentId);
+                        product.SubcategoryId = subcategory.Id;
+                        product.SubcategoryName = subcategory.Name;
+                    }
+                }
+            }
             return products;
         }
         public async Task<ApiResponse> UpdateProductAsync(UpdateProductDto dto, CancellationToken token = default)

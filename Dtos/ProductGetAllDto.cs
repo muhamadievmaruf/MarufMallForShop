@@ -8,5 +8,9 @@
         public decimal? Discount { get; set; }
         public bool IsDiscount { get; set; }
         public string MainPhoto { get; set; }
+        public int? CategoryId { get; set; }
+        public string? CategoryName { get; set; }
+        public int? SubcategoryId { get; set; }
+        public string? SubcategoryName { get; set; }
     }
 }
