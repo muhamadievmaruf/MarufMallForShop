@@ -190,8 +190,8 @@ namespace MarufMallForShop.Services
                 Description = dto.Description,
                 Address = dto.Address,
                 PhotoUrl = photoUrl,
-                Latitude = shop.Latitude,
-                Longitude = shop.Longitude
+                Latitude = dto.Latitude,
+                Longitude = dto.Longitude
             };
 
             bool updated = await _shopRepository.UpdateShopAsync(model, token);
