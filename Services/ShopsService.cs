@@ -138,7 +138,9 @@ namespace MarufMallForShop.Services
                 Name = shop.Name,
                 Description = shop.Description,
                 Address = shop.Address,
-                PhotoUrl = shop.PhotoUrl
+                PhotoUrl = shop.PhotoUrl,
+                Latitude = shop.Latitude,
+                Longitude = shop.Longitude
             };
         }
         public async Task<ApiResponse> UpdateShopById(UpdateShopDto dto, CancellationToken token = default)
@@ -187,7 +189,9 @@ namespace MarufMallForShop.Services
                 Name = dto.Name,
                 Description = dto.Description,
                 Address = dto.Address,
-                PhotoUrl = photoUrl
+                PhotoUrl = photoUrl,
+                Latitude = shop.Latitude,
+                Longitude = shop.Longitude
             };
 
             bool updated = await _shopRepository.UpdateShopAsync(model, token);

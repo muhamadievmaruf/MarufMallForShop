@@ -1,6 +1,7 @@
 ﻿using MarufMallForShop.Interface;
 using MarufMallForShop.Models;
 using Dapper;
+using MarufMallForShop.Dtos;
 
 namespace MarufMallForShop.Repositories
 {
@@ -76,6 +77,16 @@ namespace MarufMallForShop.Repositories
             return await conn.ExecuteScalarAsync<int>(new CommandDefinition(sql, new { Login =login, Password = password }, cancellationToken: token)) > 0;
 
 
+        }
+        public async Task<bool> UpdatePasswordAsync(UpdateUserShopPasswordDto dto, CancellationToken token = default)
+        {
+            using var conn = await _db.CreateConnectionAsync(token);
+            const string sql = @"UPDATE user_shop
+                SET password_hash = @Password
+                WHERE phone_number = @PhoneNumber";
+            var rows = await conn.ExecuteAsync(
+                new CommandDefinition(sql, new { Password = dto.Password, PhoneNumber = dto.PhoneNumber }, cancellationToken: token));
+            return rows > 0;
         }
     }
 }

@@ -10,6 +10,8 @@
         public string PhotoUrl { get; set; }
         public string Login {  get; set; }
         public string Password { get; set; }
+        public double? Latitude { get; set; }
+        public double? Longitude { get; set; }
         public bool IsActive { get; set; }
         public DateTime CreatedAt { get; set; }
 

@@ -34,5 +34,18 @@ namespace MarufMallForShop.Controlers
         [HttpPost("check-login-password")]
         public async Task<ApiResponse> CheckFroLoginAndPassword(string login, string password, CancellationToken token = default) =>
             await _userService.CheckForLoginAndPassword(login, password, token);
+        [HttpPost("create-otp")]
+        [TypeFilter(typeof(CheckClientFilter))]
+        public async Task<ApiResponse> CreateOtpAsync(
+            [FromHeader(Name = "DeviceId")] string? deviceId,
+            [FromHeader(Name = "HashCode")] string? hashId,
+            string phoneNumber,
+            CancellationToken token = default) =>
+            await _userService.CreateOtpAsync(phoneNumber, token);
+        [HttpPut("cheng-password")]
+        public async Task<ApiResponse> UpdatePasswordAsync(
+            [FromBody]UpdateUserShopPasswordDto dto,
+            CancellationToken token = default) =>
+            await _userService.UpdatePassword(dto, token);
     }
 }

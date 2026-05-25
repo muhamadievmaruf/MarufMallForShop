@@ -1,10 +1,12 @@
-﻿using FluentValidation;
+﻿using CloudinaryDotNet.Core;
+using FluentValidation;
 using MarufMallForShop.Dtos;
 using MarufMallForShop.Helpers;
 using MarufMallForShop.Mappers;
 using MarufMallForShop.Models;
 using MarufMallForShop.Models.Enums;
 using MarufMallForShop.Repositories;
+using MarufMallForShop.Validators;
 using System.Reflection;
 using System.Security.Cryptography;
 using static System.Net.WebRequestMethods;
@@ -17,12 +19,14 @@ namespace MarufMallForShop.Services
         private DeviceRepository _deviceRepository;
         private OtpRepository _otpRepository;
         private IValidator<CreateClientDto> _createUserValidator;
+        private IValidator<UpdateUserShopPasswordDto> _updateShopUserPasswordValidator;
         private FunctionsHelper _functionsHelper;
         private IHttpContextAccessor _httpContextAccessor;
         public UserService(
              UserRepository userRepository,
              FunctionsHelper functionsHelper,
              IValidator<CreateClientDto> createUserValidator,
+             IValidator<UpdateUserShopPasswordDto> updateShopUserPasswordValidator,
              DeviceRepository deviceRepository,
              OtpRepository otpRepository,
              IHttpContextAccessor httpContextAccessor)
@@ -33,6 +37,7 @@ namespace MarufMallForShop.Services
             _deviceRepository = deviceRepository;
             _otpRepository = otpRepository;
             _httpContextAccessor = httpContextAccessor;
+            _updateShopUserPasswordValidator = updateShopUserPasswordValidator;
         }
 
         public async Task<ApiResponse> CreateUserAsync(CreateClientDto dto, CancellationToken token = default)
@@ -226,6 +231,51 @@ namespace MarufMallForShop.Services
             response.Params.Add(new Param { Name = "DeviceId", Value = device.DeviceId });
             response.Params.Add(new Param { Name = "HashId", Value = device.HashId });
             return response;
+        }
+
+        public async Task<ApiResponse> CreateOtpAsync(string phoneNumber, CancellationToken token = default)
+        {
+            var response = new ApiResponse();
+            response.Code = ApiErrorCodes.Failed;
+
+            int otpCode = GenerateOtp();
+
+            var otpData = new OtpModels
+            {
+                PhoneNumber = phoneNumber,
+                Code = otpCode,
+                ExpiresAt = DateTime.UtcNow.AddMinutes(10),
+                Status = OtpStatus.Pending
+            };
+            var resultOtp = await _otpRepository.CreateOtpAsync(otpData, token);
+
+            if (resultOtp > 0)
+            {
+                response.Code = ApiErrorCodes.Success;
+                response.Comment = $"{otpCode}";
+                response.Params.Add(new Param { Name = "Id", Value = resultOtp.ToString() });
+            }
+            return response;
+
+        }
+        public async Task<ApiResponse> UpdatePassword(UpdateUserShopPasswordDto dto, CancellationToken token = default)
+        {
+            var response = new ApiResponse();
+            response.Code = ApiErrorCodes.Failed;
+
+            _updateShopUserPasswordValidator.ValidateAndThrow(dto);
+
+            dto.Password = _functionsHelper.GetSHA1String(dto.Password);
+            var result = await _userRepository.UpdatePasswordAsync(dto, token);
+            if (result == false)
+            {
+                response.Comment = "Ошибка обновления пароля";
+                return response;
+            }
+            response.Comment = "Успешно обновлено";
+            response.Code = ApiErrorCodes.Success;
+            return response;
+
         }
         public async Task<UserModel?> CheckClientAsync(string deviceId,string hash)
         {
