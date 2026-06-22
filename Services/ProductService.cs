@@ -41,7 +41,17 @@ namespace MarufMallForShop.Services
 
             _createProductValidator.ValidateAndThrow(dto);
             var client = _httpContextAccessor.HttpContext?.Items["client"] as UserModel;
+            if (client == null)
+            {
+                response.Comment = "Не авторизован";
+                return response;
+            }
             var shopSession = await _shopSessionRepository.GetId(client.Id);
+            if (shopSession == null)
+            {
+                response.Comment = "Сессия магазина не найдена";
+                return response;
+            }
             var shop = await _shopRepository.GetById(client.Id,shopSession.ShopId);
             if (shop == null)
             {

@@ -94,7 +94,7 @@ namespace MarufMallForShop.Repositories
             return await conn.QueryAsync<ProductColorModel>(
             new CommandDefinition(sql, new { ProductId = productId }, cancellationToken: token));
         }
-        public async Task<IEnumerable<ProductPhotosModel?>> ProductPhotoGetById(int productId, CancellationToken token = default)
+        public async Task<IEnumerable<ProductPhotosModel?>> ProductPhotoGetById(int? productId, CancellationToken token = default)
         {
             using var conn = await _db.CreateConnectionAsync(token);
             const string sql = @"SELECT
@@ -184,7 +184,7 @@ namespace MarufMallForShop.Repositories
             var affectedRows = await conn.ExecuteAsync(new CommandDefinition(sql, parameters, cancellationToken: token));
             return affectedRows > 0;
         }
-        public async Task<bool> DeletePhotosExceptAsync(int productId, List<int> keepIds, CancellationToken token = default)
+        public async Task<bool> DeletePhotosExceptAsync(int? productId, List<int>? keepIds, CancellationToken token = default)
         {
             using var conn = await _db.CreateConnectionAsync(token);
 
