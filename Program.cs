@@ -34,6 +34,8 @@ builder.Services.AddScoped<ProductService>();
 builder.Services.AddScoped<CategoryRepository>();
 builder.Services.AddScoped<CategoryService>();
 builder.Services.AddScoped<ProductCategoryRepository>();
+builder.Services.AddScoped<StatisticService>();
+builder.Services.AddScoped<StatisticaRepository>();
 
 
 // Add All FluentValidators
