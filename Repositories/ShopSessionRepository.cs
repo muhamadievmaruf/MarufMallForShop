@@ -39,5 +39,12 @@ namespace MarufMallForShop.Repositories
                new CommandDefinition(sql, new { DeviceId = deviceId }, cancellationToken: token));
 
         }
+        public async Task<bool> CheckShopSessionAsync(int deviceId, CancellationToken token = default)
+        {
+            using var conn = await _db.CreateConnectionAsync(token);
+            const string sql = @"SELECT COUNT(*) FROM shop_sessions WHERE device_id = @DeviceId";
+            var count = await conn.ExecuteScalarAsync<int>(new CommandDefinition(sql, new { DeviceId = deviceId }, cancellationToken: token));
+            return count > 0;
+        }
     }
 }

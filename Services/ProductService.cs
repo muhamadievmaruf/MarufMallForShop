@@ -37,25 +37,49 @@ namespace MarufMallForShop.Services
         {
             var response = new ApiResponse();
             response.Code = ApiErrorCodes.Failed;
-
-
             _createProductValidator.ValidateAndThrow(dto);
+
             var client = _httpContextAccessor.HttpContext?.Items["client"] as UserModel;
+
             if (client == null)
             {
                 response.Comment = "Не авторизован";
                 return response;
             }
-            var shopSession = await _shopSessionRepository.GetId(client.Id);
-            if (shopSession == null)
+
+            // Сначала проверяем — владелец ли клиент. Если да, берём shopId прямо из его магазина.
+            var ownedShop = await _shopRepository.GetByOwnerId(client.Id, token);
+
+            int shopId;
+
+            if (ownedShop != null)
             {
-                response.Comment = "Сессия магазина не найдена";
-                return response;
+                shopId = ownedShop.Id;
             }
-            var shop = await _shopRepository.GetById(client.Id,shopSession.ShopId);
+            else
+            {
+                // Не владелец — проверяем, есть ли активная сессия работника
+                var shopSessionModel = await _shopSessionRepository.CheckShopSessionAsync(client.Id);
+                if (shopSessionModel == false)
+                {
+                    response.Comment = "Сессия магазина не найдена";
+                    return response;
+                }
+
+                var shopSession = await _shopSessionRepository.GetId(client.Id);
+                if (shopSession == null)
+                {
+                    response.Comment = "Сессия магазина не найдена";
+                    return response;
+                }
+
+                shopId = shopSession.ShopId;
+            }
+
+            var shop = await _shopRepository.GetByIdOnly(shopId, token);
             if (shop == null)
             {
-                response.Comment = "Магазин не найдень";
+                response.Comment = "Магазин не найден";
                 return response;
             }
 
@@ -67,7 +91,9 @@ namespace MarufMallForShop.Services
                 Price = dto.Price,
                 IsActive = true,
             };
+
             var productId = await _productRepository.CreateProductsAsync(productModel);
+
             foreach (var color in dto.Colors)
             {
                 await _productRepository.CreateProductColor(new ProductColorModel
@@ -76,18 +102,17 @@ namespace MarufMallForShop.Services
                     Color = color
                 }, token);
             }
+
             bool isFirst = true;
             foreach (var photo in dto.Photos)
             {
                 string photoUrl = await _cloudinaryService.UploadImageAsync(photo);
-
                 await _productRepository.CreateProductPhotos(new ProductPhotosModel
                 {
                     ProductId = productId,
                     PhotoUrl = photoUrl,
                     IsMain = isFirst
                 }, token);
-
                 isFirst = false;
             }
 
@@ -100,6 +125,7 @@ namespace MarufMallForShop.Services
                     Size = size
                 }, token);
             }
+
             foreach (var categoryId in dto.CategoryId)
             {
                 await _productCategoryRepository.CreateProductCategoryAsync(new ProductsCategoryModel
@@ -108,10 +134,10 @@ namespace MarufMallForShop.Services
                     CategoryId = categoryId,
                 });
             }
-            response.Comment = "Успешно!";
-            response.Code = ApiErrorCodes.Success; 
-            return response;
 
+            response.Comment = "Успешно!";
+            response.Code = ApiErrorCodes.Success;
+            return response;
         }
         public async Task<ProductByIdDto> ProductGetById(int id, CancellationToken token = default)
         {

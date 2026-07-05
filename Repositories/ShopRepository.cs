@@ -50,7 +50,7 @@ namespace MarufMallForShop.Repositories
             return await conn.QueryFirstOrDefaultAsync<ShopsModel>(
                 new CommandDefinition(sql, new { Login = login }, cancellationToken: token));
         }
-        public async Task<ShopsModel?> GetById(int clientId,int id, CancellationToken token = default)
+        public async Task<ShopsModel?> GetById(int clientId, int id, CancellationToken token = default)
         {
             using var conn = await _db.CreateConnectionAsync(token);
 
@@ -141,6 +141,13 @@ namespace MarufMallForShop.Repositories
                         FROM shops WHERE user_id = @ClientId";
             return await conn.QueryFirstOrDefaultAsync<ShopsModel>(
                 new CommandDefinition(sql, new { ClientId = clientId }, cancellationToken: token));
+        }
+        public async Task<bool> CheckUserId(int userId, CancellationToken token = default)
+        {
+            using var conn = await _db.CreateConnectionAsync(token);
+            const string sql = @"SELECT COUNT(*) FROM shops WHERE user_id = @UserId;";
+            var count = await conn.ExecuteScalarAsync<int>(new CommandDefinition(sql, new { UserId = userId }, cancellationToken: token));
+            return count > 0;
         }
     }
 }
