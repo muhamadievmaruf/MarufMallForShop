@@ -42,7 +42,7 @@ builder.Services.AddScoped<StatisticaRepository>();
 builder.Services.AddScoped<BookmarksService>();
 builder.Services.AddScoped<CategoriesServise>();
 builder.Services.AddScoped<ProductsService>();
-builder.Services.AddScoped<ShopsService>();
+builder.Services.AddScoped<ShopService>();
 builder.Services.AddScoped<BookmarksRepository>();
 builder.Services.AddScoped<CategoriesRepository>();
 builder.Services.AddScoped<ProductsRepository>();

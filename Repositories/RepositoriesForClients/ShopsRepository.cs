@@ -35,29 +35,36 @@ namespace MarufMallForShop.Repositories.RepositoriesForClients
             using var conn = await _db.CreateConnectionAsync(token);
 
             const string sql = @"SELECT
-                    id AS Id,
-                    name AS Name,
-                    description AS Description,
-                    address AS Address,
-                    photo_url AS ImgUrl,
-                    latitude AS Latitude,
-                    longitude AS Longitude,
-                    created_at AS CreatedAt
-                 FROM shops
-                 WHERE is_active = true
-                 ORDER BY created_at DESC
-                 OFFSET @Offset ROWS FETCH NEXT @PageSize ROWS ONLY";
+            id AS Id,
+            name AS Name,
+            description AS Description,
+            address AS Address,
+            photo_url AS ImgUrl,
+            latitude AS Latitude,
+            longitude AS Longitude,
+            created_at AS CreatedAt
+         FROM shops
+         WHERE is_active = true
+            AND (@Search IS NULL OR name ILIKE '%' || @Search || '%')
+            AND (@SearchAddress IS NULL OR address ILIKE '%' || @SearchAddress || '%')
+         ORDER BY created_at DESC
+         OFFSET @Offset ROWS FETCH NEXT @PageSize ROWS ONLY";
 
             var offset = (pagination.Page - 1) * pagination.PageSize;
 
             var command = new CommandDefinition(
                 sql,
-                new { Offset = offset, PageSize = pagination.PageSize },
+                new
+                {
+                    Offset = offset,
+                    PageSize = pagination.PageSize,
+                    Search = string.IsNullOrWhiteSpace(pagination.Search) ? null : pagination.Search,
+                    SearchAddress = string.IsNullOrWhiteSpace(pagination.SearchAddress) ? null : pagination.SearchAddress
+                },
                 cancellationToken: token
             );
 
             var shops = await conn.QueryAsync<ShopsModel>(command);
-
             return shops.ToList();
         }
     }

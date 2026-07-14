@@ -9,5 +9,7 @@ namespace MarufMallForShop.Models.ModelsForClients.Request
 
         [DefaultValue(20)]
         public int PageSize { get; set; } = 20;
+        public string? Search { get; set; }
+        public string? SearchAddress { get; set; }
     }
 }
