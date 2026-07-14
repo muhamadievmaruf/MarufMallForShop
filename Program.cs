@@ -10,7 +10,8 @@ using MarufMallForShop.Middleware;
 using MarufMallForShop.Repositories;
 using MarufMallForShop.Services;
 using Microsoft.AspNetCore.Connections;
-
+using MarufMallForShop.Repositories.RepositoriesForClients;
+using MarufMallForShop.Services.ServicesForClients;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -36,6 +37,17 @@ builder.Services.AddScoped<CategoryService>();
 builder.Services.AddScoped<ProductCategoryRepository>();
 builder.Services.AddScoped<StatisticService>();
 builder.Services.AddScoped<StatisticaRepository>();
+
+//Клиентская часть
+builder.Services.AddScoped<BookmarksService>();
+builder.Services.AddScoped<CategoriesServise>();
+builder.Services.AddScoped<ProductsService>();
+builder.Services.AddScoped<ShopsService>();
+builder.Services.AddScoped<BookmarksRepository>();
+builder.Services.AddScoped<CategoriesRepository>();
+builder.Services.AddScoped<ProductsRepository>();
+builder.Services.AddScoped<ShopsRepository>();
+
 
 
 // Add All FluentValidators

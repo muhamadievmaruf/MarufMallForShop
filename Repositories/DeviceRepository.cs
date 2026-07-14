@@ -63,15 +63,15 @@ namespace MarufMallForShop.Repositories
         {
             using var conn = await _db.CreateConnectionAsync();
             const string query = @"SELECT 
-                                        c.id AS id, 
-                                        c.phone_number AS phone_number
-                                    FROM public.device AS d
-                                    JOIN public.user_shop AS c ON c.id = d.client_id
-                                    WHERE 
-                                        c.is_active = true
-                                        AND d.device_id = @DeviceId
-                                        AND d.hash_id = @Hash";
-
+                                c.id AS id, 
+                                c.phone_number AS phone_number,
+                                c.role AS role
+                            FROM public.device AS d
+                            JOIN public.user_shop AS c ON c.id = d.client_id
+                            WHERE 
+                                c.is_active = true
+                                AND d.device_id = @DeviceId
+                                AND d.hash_id = @Hash";
             return await conn.QueryFirstOrDefaultAsync<UserModel>(query, new { DeviceId = deviceId, Hash = hash });
         }
         public async Task<DeviceModel?> GetById(int clientId, CancellationToken token = default)

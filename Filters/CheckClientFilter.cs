@@ -12,29 +12,22 @@ namespace MarufMallForShop.Filters
     {
         private readonly UserService _userService;
         private readonly ILog _log;
+        private readonly UserRole _requiredRole; // 1 = Shop, 2 = Client
 
-        public CheckClientFilter(UserService userService)
+        public CheckClientFilter(UserService userService, UserRole requiredRole)
         {
             _userService = userService;
+            _requiredRole = requiredRole;
             _log = LogManager.GetLogger(typeof(CheckClientFilter));
         }
 
         public async Task OnResourceExecutionAsync(ResourceExecutingContext context, ResourceExecutionDelegate next)
         {
             ApiResponse response = new();
-
             var headers = context.HttpContext.Request.Headers;
 
-
-            if (!headers.TryGetValue("HashCode", out var hashCode))
-            {
-                response.Code = ApiErrorCodes.Failed;
-                response.Comment = "Ошибка";
-                context.Result = new JsonResult(response);
-                return;
-            }
-
-            if (!headers.TryGetValue("DeviceId", out var deviceId))
+            if (!headers.TryGetValue("HashCode", out var hashCode) ||
+                !headers.TryGetValue("DeviceId", out var deviceId))
             {
                 response.Code = ApiErrorCodes.Failed;
                 response.Comment = "Ошибка";
@@ -43,17 +36,20 @@ namespace MarufMallForShop.Filters
             }
 
             var client = await _userService.CheckClientAsync(deviceId, hashCode);
-
             if (client is null)
             {
-                response.Code = ApiErrorCodes.Failed;
-                response.Comment = "Client Not Found";
                 context.Result = new JsonResult(new { code = -1, comment = "Client Not Found" });
                 return;
             }
 
-            context.HttpContext.Items["client"] = client;
+            // вот тут ключевая проверка роли
+            if (client.Role != _requiredRole)
+            {
+                context.Result = new JsonResult(new { code = -1, comment = "Access Denied" });
+                return;
+            }
 
+            context.HttpContext.Items["client"] = client;
             await next();
         }
     }

@@ -20,6 +20,7 @@ namespace MarufMallForShop.Services
         private OtpRepository _otpRepository;
         private IValidator<CreateClientDto> _createUserValidator;
         private IValidator<UpdateUserShopPasswordDto> _updateShopUserPasswordValidator;
+        private IValidator<CreateUserDto> _createClientValidator;
         private FunctionsHelper _functionsHelper;
         private IHttpContextAccessor _httpContextAccessor;
         public UserService(
@@ -27,6 +28,7 @@ namespace MarufMallForShop.Services
              FunctionsHelper functionsHelper,
              IValidator<CreateClientDto> createUserValidator,
              IValidator<UpdateUserShopPasswordDto> updateShopUserPasswordValidator,
+             IValidator<CreateUserDto> createClientValidator,
              DeviceRepository deviceRepository,
              OtpRepository otpRepository,
              IHttpContextAccessor httpContextAccessor)
@@ -38,6 +40,7 @@ namespace MarufMallForShop.Services
             _otpRepository = otpRepository;
             _httpContextAccessor = httpContextAccessor;
             _updateShopUserPasswordValidator = updateShopUserPasswordValidator;
+            _createClientValidator = createClientValidator;
         }
 
         public async Task<ApiResponse> CreateUserAsync(CreateClientDto dto, CancellationToken token = default)
@@ -274,6 +277,62 @@ namespace MarufMallForShop.Services
             }
             response.Comment = "Успешно обновлено";
             response.Code = ApiErrorCodes.Success;
+            return response;
+
+        }
+        public async Task<ApiResponse> CreateClientAsync(CreateUserDto dto, CancellationToken token = default)
+        {
+            ApiResponse response = new();
+
+            _createClientValidator.ValidateAndThrow(dto);
+
+            var checkPhoneNumber = await _userRepository.GetUserByPhoneNumber(dto.PhoneNumber);
+            if (checkPhoneNumber)
+            {
+                response.Code = ApiErrorCodes.Failed;
+                response.Comment = "Такой номер уже занять!";
+                return response;
+            }
+            var model = new UserModel
+            {
+                PhoneNumber = dto.PhoneNumber,
+            };
+            int userId = await _userRepository.CreateClientAsync(model, token);
+
+            var device = new DeviceModel
+            {
+                DeviceId = dto.DeviceId,
+                HashId = _functionsHelper.ComputeMd5Hash(),
+                ClientId = userId,
+            };
+
+            string hashIdClinte = device.HashId;
+
+            await _deviceRepository.CreateDeviceAsync(device, dto.PhoneNumber);
+
+            int otpCode = GenerateOtp();
+
+            var otpData = new OtpModels
+            {
+                PhoneNumber = dto.PhoneNumber,
+                Code = otpCode,
+                ExpiresAt = DateTime.UtcNow.AddMinutes(10),
+                Status = OtpStatus.Pending
+            };
+            await _otpRepository.CreateOtpAsync(otpData);
+
+            response.Code = ApiErrorCodes.Failed;
+            response.Comment = "Пожалюста повторите еще раз";
+
+            if (userId > 0)
+            {
+                response.Code = ApiErrorCodes.Success;
+                response.Comment = $"{otpCode}";
+                response.Params.Add(new Param { Name = "Id", Value = userId.ToString() });
+                response.Params.Add(new Param { Name = "DeviceId", Value = dto.DeviceId });
+                response.Params.Add(new Param { Name = "HashId", Value = hashIdClinte });
+            }
+
             return response;
 
         }

@@ -31,6 +31,25 @@ namespace MarufMallForShop.Repositories
 
             return userId;
         }
+        public async Task<int> CreateClientAsync(UserModel model, CancellationToken token = default)
+        {
+            using var conn = await _db.CreateConnectionAsync(token);
+
+            const string sql = @"INSERT INTO public.user_shop
+                                   (
+                                       phone_number, is_active, role
+                                    )
+                              VALUES
+                                   (
+                                        @PhoneNumber, false, 2
+                                   )
+                                    RETURNING id;
+
+            ";
+            var userId = await conn.ExecuteScalarAsync<int>(new CommandDefinition(sql, model, cancellationToken: token));
+
+            return userId;
+        }
         public async Task<bool> GetUserByLogin(string login, CancellationToken token = default)
         {
             using var conn = await _db.CreateConnectionAsync();

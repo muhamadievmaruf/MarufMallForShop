@@ -10,7 +10,7 @@ namespace MarufMallForShop.Controllers
 {
 
     [ApiController]
-    [Route("api/category")]
+    [Route("api/shop/category")]
     [ApiVersion(Utils.API_VERSION_1)]
     public class CategoryController : ControllerBase
     {

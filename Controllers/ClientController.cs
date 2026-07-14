@@ -22,9 +22,12 @@ namespace MarufMallForShop.Controlers
             _log = log; 
         }
 
-        [HttpPost("create-user")]
+        [HttpPost("create-user-for-shop")]
         public async Task<ApiResponse> CreateUser(CreateClientDto dto, CancellationToken token = default) =>
             await _userService.CreateUserAsync(dto, token);
+        [HttpPost("create-client")]
+        public async Task<ApiResponse> CreateClientAsync(CreateUserDto dto, CancellationToken token = default) =>
+            await _userService.CreateClientAsync(dto, token);
         [HttpPost("check-otp-code")]
         public async Task<ApiResponse> CheckOtpAsync(CreateOtpDto dto,CancellationToken token = default) =>
             await _userService.CheckOtp(dto, token);

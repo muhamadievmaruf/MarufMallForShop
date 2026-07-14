@@ -1,0 +1,50 @@
+﻿using Asp.Versioning;
+using MarufMallForShop.Dtos.DtosForClients.ProductsDto;
+using MarufMallForShop.Filters;
+using MarufMallForShop.Helpers;
+using MarufMallForShop.Services.ServicesForClients;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace MarufMallForClients.Controllers
+{
+    [ApiController]
+    [Route("api/products")]
+    [ApiVersion(Utils.API_VERSION_1)]
+    public class ProductsController : ControllerBase    
+    {
+        private ProductsService _productService;
+        public ProductsController(ProductsService productService)
+        {
+            _productService = productService;
+        }
+        [HttpGet("get-all")]
+        [TypeFilter(typeof(CheckClientFilter))]
+        public async Task<List<ClientProductGetAllDto>> GetAllAsync(
+             [FromHeader(Name = "DeviceId")] string? deviceId,
+            [FromHeader(Name = "HashCode")] string? hashId, 
+            int page = 1, int pageSize = 20, string? search = null, CancellationToken token = default) =>
+               await _productService.GetAllAsync(page, pageSize,search, token);
+        [HttpGet("get-by-id{id}")]
+        [TypeFilter(typeof(CheckClientFilter))]
+        public async Task<ClientGetProductByIdDto?> GetByIdAsync(
+            [FromHeader(Name = "DeviceId")] string? deviceId,
+            [FromHeader(Name = "HashCode")] string? hashId,
+            int id, CancellationToken token = default) =>
+            await _productService.GetByIdAsync(id, token);
+        [HttpGet("get-by-category-id")]
+        [TypeFilter(typeof(CheckClientFilter))]
+        public async Task<List<ClientProductGetAllDto?>> GetByCategoryIdAsync(
+            [FromHeader(Name = "DeviceId")] string? deviceId,
+            [FromHeader(Name = "HashCode")] string? hashId, 
+            int categoryId, int page = 1, int pageSize = 20, CancellationToken token = default) =>
+            await _productService.GetByCategoryIdAsync(categoryId, page, pageSize, token);
+        [HttpGet("get-all-products-by-shop-id")]
+        [TypeFilter(typeof(CheckClientFilter))]
+        public async Task<List<ClientProductGetAllDto?>> GetAllProductsByShopIdAsync(
+            [FromHeader(Name = "DeviceId")] string? deviceId,
+            [FromHeader(Name = "HashCode")] string? hashId,
+            int shopId, int page, int pageSize, string? search = null, CancellationToken token = default) =>
+            await _productService.GetAllProductByShopIdAsync(shopId, page = 1, pageSize = 20, search, token);
+    }
+}
