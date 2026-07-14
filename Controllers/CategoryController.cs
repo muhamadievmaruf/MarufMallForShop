@@ -3,6 +3,7 @@ using MarufMallForShop.Dtos;
 using MarufMallForShop.Dtos.Catedory;
 using MarufMallForShop.Filters;
 using MarufMallForShop.Helpers;
+using MarufMallForShop.Models.Enums;
 using MarufMallForShop.Services;
 using Microsoft.AspNetCore.Mvc;
 
@@ -20,7 +21,7 @@ namespace MarufMallForShop.Controllers
             _categoryService = categoryService;
         }
         [HttpPost("create-category")]
-        [TypeFilter(typeof(CheckClientFilter))]
+        [TypeFilter(typeof(CheckClientFilter), Arguments = new object[] { UserRole.Shop })]
         public async Task<ApiResponse> CreateCategoryAsync(
             [FromHeader(Name = "DeviceId")] string? deviceId,
             [FromHeader(Name = "HashCode")] string? hashId,
@@ -28,21 +29,21 @@ namespace MarufMallForShop.Controllers
             CancellationToken token = default) =>
             await _categoryService.CreateCategoryAsync(dto , token);
         [HttpGet("get-all")]
-        [TypeFilter(typeof(CheckClientFilter))]
+        [TypeFilter(typeof(CheckClientFilter), Arguments = new object[] { UserRole.Shop })]
         public async Task<List<GetAllCategoryDto>> GetAllAsync(
             [FromHeader(Name = "DeviceId")] string? deviceId,
             [FromHeader(Name = "HashCode")] string? hashId,
             CancellationToken token = default) =>
             await _categoryService.GetAllCategoryAsync(token);
         [HttpGet("get-parent-id")]
-        [TypeFilter(typeof(CheckClientFilter))]
+        [TypeFilter(typeof(CheckClientFilter), Arguments = new object[] { UserRole.Shop })]
         public async Task<List<GetParentIdCategoriesDto>> GetParentIdAsync(
             [FromHeader(Name = "DeviceId")] string? deviceId,
             [FromHeader(Name = "HashCode")] string? hashId,
             CancellationToken token = default) =>
             await _categoryService.GetParentIdAsync(token);
         [HttpGet("get-by-parent-id")]
-        [TypeFilter(typeof(CheckClientFilter))]
+        [TypeFilter(typeof(CheckClientFilter), Arguments = new object[] { UserRole.Shop })]
         public async Task<List<GetByParentIdDto>> GetByParentId(
             [FromHeader(Name = "DeviceId")] string? deviceId,
             [FromHeader(Name = "HashCode")] string? hashId,

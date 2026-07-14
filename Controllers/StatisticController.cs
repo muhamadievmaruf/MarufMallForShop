@@ -2,6 +2,7 @@
 using MarufMallForShop.Dtos.StatisticaDtos;
 using MarufMallForShop.Filters;
 using MarufMallForShop.Helpers;
+using MarufMallForShop.Models.Enums;
 using MarufMallForShop.Services;
 using Microsoft.AspNetCore.Mvc;
 
@@ -19,7 +20,7 @@ namespace MarufMallForShop.Controllers
             _statisticService = statisticService;
         }
         [HttpGet("get-stats")]
-        [TypeFilter(typeof(CheckClientFilter))]
+        [TypeFilter(typeof(CheckClientFilter), Arguments = new object[] { UserRole.Shop })]
         public async Task<ShopStatsDto> GetShopStatsAsync(
         [FromHeader(Name = "DeviceId")] string? deviceId,
         [FromHeader(Name = "HashCode")] string? hashId,

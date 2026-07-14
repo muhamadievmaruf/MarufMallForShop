@@ -3,6 +3,7 @@ using log4net;
 using MarufMallForShop.Dtos;
 using MarufMallForShop.Filters;
 using MarufMallForShop.Helpers;
+using MarufMallForShop.Models.Enums;
 using MarufMallForShop.Services;
 using Microsoft.AspNetCore.Mvc;
 
@@ -21,7 +22,7 @@ namespace MarufMallForShop.Controllers
             _log = log;
         }
         [HttpPost("create-shop")]
-        [TypeFilter(typeof(CheckClientFilter))]
+        [TypeFilter(typeof(CheckClientFilter), Arguments = new object[] { UserRole.Shop })]
         public async Task<ApiResponse> CreateShopAsync(
             [FromHeader(Name = "DeviceId")] string? deviceId,
             [FromHeader(Name = "HashCode")] string? hashId,
@@ -31,7 +32,7 @@ namespace MarufMallForShop.Controllers
 
 
         [HttpPost("login-by-login-password")]
-        [TypeFilter(typeof(CheckClientFilter))]
+        [TypeFilter(typeof(CheckClientFilter), Arguments = new object[] { UserRole.Shop })]
         public async Task<ApiResponse> LoginByPasswordAndLogin(
             [FromHeader(Name = "DeviceId")] string? deviceId,
             [FromHeader(Name = "HashCode")] string? hashId, 
@@ -40,7 +41,7 @@ namespace MarufMallForShop.Controllers
 
 
         [HttpGet("get-by-hashId")]
-        [TypeFilter(typeof(CheckClientFilter))]
+        [TypeFilter(typeof(CheckClientFilter), Arguments = new object[] { UserRole.Shop })]
         public async Task<ShopDtoByGet> GetById(
             [FromHeader(Name = "DeviceId")] string? deviceId,
             [FromHeader(Name = "HashCode")] string? hashId, 
@@ -49,7 +50,7 @@ namespace MarufMallForShop.Controllers
 
 
         [HttpPut("update-shop")]
-        [TypeFilter(typeof(CheckClientFilter))]
+        [TypeFilter(typeof(CheckClientFilter), Arguments = new object[] { UserRole.Shop })]
         public async Task<ApiResponse> UpdateShopById(
             [FromHeader(Name = "DeviceId")] string? deviceId,
             [FromHeader(Name = "HashCode")] string? hashId,

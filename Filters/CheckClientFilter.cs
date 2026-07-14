@@ -12,9 +12,9 @@ namespace MarufMallForShop.Filters
     {
         private readonly UserService _userService;
         private readonly ILog _log;
-        private readonly UserRole _requiredRole; // 1 = Shop, 2 = Client
+        private readonly UserRole? _requiredRole; // 1 = Shop, 2 = Client
 
-        public CheckClientFilter(UserService userService, UserRole requiredRole)
+        public CheckClientFilter(UserService userService, UserRole? requiredRole)
         {
             _userService = userService;
             _requiredRole = requiredRole;
@@ -43,7 +43,7 @@ namespace MarufMallForShop.Filters
             }
 
             // вот тут ключевая проверка роли
-            if (client.Role != _requiredRole)
+            if (_requiredRole.HasValue && client.Role != _requiredRole.Value)
             {
                 context.Result = new JsonResult(new { code = -1, comment = "Access Denied" });
                 return;

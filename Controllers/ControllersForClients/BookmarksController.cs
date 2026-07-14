@@ -1,10 +1,11 @@
-﻿using MarufMallForShop.Filters;
-using Asp.Versioning;
-using MarufMallForShop.Helpers;
-using Microsoft.AspNetCore.Mvc;
+﻿using Asp.Versioning;
 using MarufMallForShop.Dtos;
-using MarufMallForShop.Services.ServicesForClients;
 using MarufMallForShop.Dtos.DtosForClients.BookmarksDtos;
+using MarufMallForShop.Filters;
+using MarufMallForShop.Helpers;
+using MarufMallForShop.Models.Enums;
+using MarufMallForShop.Services.ServicesForClients;
+using Microsoft.AspNetCore.Mvc;
 
 namespace MarufMallForShop.Controllers.ControllersForClients
 {
@@ -19,21 +20,21 @@ namespace MarufMallForShop.Controllers.ControllersForClients
             _bookmarksService = bookmarksService;
         }
         [HttpPost("add-favorite")]
-        [TypeFilter(typeof(CheckClientFilter))]
+        [TypeFilter(typeof(CheckClientFilter), Arguments = new object[] { UserRole.Client })]
         public async Task<ApiResponse> AddBookmarksAsync(
             [FromHeader(Name = "DeviceId")] string? deviceId,
             [FromHeader(Name = "HashCode")] string? hashId, 
             int productId, CancellationToken token = default) =>
             await _bookmarksService.CreateBokmarksAsync(productId, token);
         [HttpGet("get-favorite")]
-        [TypeFilter(typeof(CheckClientFilter))]
+        [TypeFilter(typeof(CheckClientFilter), Arguments = new object[] { UserRole.Client })]
         public async Task<List<ClientGetBookmarksDto?>> GetAllBookmarksAsync(
             [FromHeader(Name = "DeviceId")] string? deviceId,
             [FromHeader(Name = "HashCode")] string? hashId, 
             CancellationToken token = default) =>
             await _bookmarksService.GetAllBookmarksAsync(token);
         [HttpDelete("delete-by-id{id}")]
-        [TypeFilter(typeof(CheckClientFilter))]
+        [TypeFilter(typeof(CheckClientFilter), Arguments = new object[] { UserRole.Client })]
         public async Task<ApiResponse> DeleteBookmarksAsync(
             [FromHeader(Name = "DeviceId")] string? deviceId,
             [FromHeader(Name = "HashCode")] string? hashId, 

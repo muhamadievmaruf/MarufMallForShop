@@ -2,6 +2,7 @@
 using MarufMallForShop.Dtos.DtosForClients.CategoryDtos;
 using MarufMallForShop.Filters;
 using MarufMallForShop.Helpers;
+using MarufMallForShop.Models.Enums;
 using MarufMallForShop.Services.ServicesForClients;
 using Microsoft.AspNetCore.Mvc;
 
@@ -18,14 +19,14 @@ namespace MarufMallForShop.Controllers.ControllersForClients
             _categoryServise = categoryServise;
         }
         [HttpGet("get-all-category")]
-        [TypeFilter(typeof(CheckClientFilter))]
+        [TypeFilter(typeof(CheckClientFilter), Arguments = new object[] { UserRole.Client })]
         public async Task<List<ClientGetCategoryDto?>> GetAllCategoryAsync(
             [FromHeader(Name = "DeviceId")] string? deviceId,
             [FromHeader(Name = "HashCode")] string? hashId,
             CancellationToken token = default) =>
             await _categoryServise.GetAllCategoryAsync(token);
         [HttpGet("get-by-parent-id")]
-        [TypeFilter(typeof(CheckClientFilter))]
+        [TypeFilter(typeof(CheckClientFilter), Arguments = new object[] { UserRole.Client })]
         public async Task<ClientGetByParentIdDto?> GetByParentId(
         [FromHeader(Name = "DeviceId")] string? deviceId,
         [FromHeader(Name = "HashCode")] string? hashId,
