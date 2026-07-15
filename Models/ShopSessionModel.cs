@@ -8,5 +8,6 @@
         public string Device {  get; set; }
         public string HashId { get; set; }
         public DateTime CreatedAt { get; set; }
+        public DateTime? ExpiresAt { get; set; }
     }
 }

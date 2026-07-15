@@ -45,6 +45,18 @@ namespace MarufMallForShop.Services
             }
 
             var client = _httpContextAccessor.HttpContext?.Items["client"] as UserModel;
+            if (client == null)
+            {
+                response.Comment = "Пользователь не авторизован";
+                return response;
+            }
+
+            var hasShop = await _shopRepository.CheckUserId(client.Id);
+            if (hasShop)
+            {
+                response.Comment = "У вас уже есть магазин";
+                return response;
+            }
 
             var loginExist = await _shopRepository.GetByLogin(dto.Login);
             if (loginExist == true)
@@ -74,12 +86,14 @@ namespace MarufMallForShop.Services
         {
             var response = new ApiResponse();
             response.Code = ApiErrorCodes.Failed;
+
             var client = _httpContextAccessor.HttpContext?.Items["client"] as UserModel;
             if (client == null)
             {
                 response.Comment = "Пользователь не авторизован";
                 return response;
             }
+
             var shop = await _shopRepository.GetByLoginAsync(dto.Login);
             if (shop == null)
             {
@@ -94,18 +108,24 @@ namespace MarufMallForShop.Services
                 response.Comment = "Неверный пароль";
                 return response;
             }
+
             var device = await _deviceRepository.GetById(client.Id);
             if (device == null)
             {
                 response.Comment = "Устройство не найдено";
                 return response;
             }
+
+            // удаляем старую сессию с этого устройства, чтобы не плодить дубли
+            await _shopSessionRepository.DeleteByDeviceIdAsync(client.Id);
+
             var session = new ShopSessionModel
             {
                 ShopId = shop.Id,
-                DeviceId =client.Id,
+                DeviceId = client.Id,
                 Device = device.DeviceId,
                 HashId = device.HashId,
+                ExpiresAt = DateTime.UtcNow.AddDays(30)
             };
             await _shopSessionRepository.CreateShopSessionAsync(session);
 
