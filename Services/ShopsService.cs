@@ -36,7 +36,7 @@ namespace MarufMallForShop.Services
         public async Task<ApiResponse> CreateShopAsync(CreateShopsDto dto, CancellationToken token = default)
         {
             var response = new ApiResponse();
-            response.Code = ApiErrorCodes.Failed; 
+            response.Code = ApiErrorCodes.Failed;
             var validationResult = _createShopValidator.Validate(dto);
             if (!validationResult.IsValid)
             {
@@ -76,6 +76,10 @@ namespace MarufMallForShop.Services
             shop.UserId = client.Id;
             shop.Password = _functionsHelper.GetSHA1String(dto.Password);
             shop.PhotoUrl = photoUrl; // ← сохраняем URL из Cloudinary
+            shop.PhoneNumber = dto.PhoneNumber;
+            shop.City = dto.City;
+            shop.WorkingHours = string.IsNullOrWhiteSpace(dto.WorkingHours) ? null : dto.WorkingHours;
+
             await _shopRepository.CreateShopAsync(shop);
 
             response.Code = ApiErrorCodes.Success;
@@ -160,7 +164,10 @@ namespace MarufMallForShop.Services
                 Address = shop.Address,
                 PhotoUrl = shop.PhotoUrl,
                 Latitude = shop.Latitude,
-                Longitude = shop.Longitude
+                Longitude = shop.Longitude,
+                PhoneNumber = shop.PhoneNumber,
+                City = shop.City,
+                WorkingHours = shop.WorkingHours
             };
         }
         public async Task<ApiResponse> UpdateShopById(UpdateShopDto dto, CancellationToken token = default)
@@ -204,14 +211,18 @@ namespace MarufMallForShop.Services
             {
                 photoUrl = await _cloudinaryService.UploadImageAsync(dto.Photo);
             }
-            var model = new ShopsModel { 
+            var model = new ShopsModel
+            {
                 Id = shop.Id,
                 Name = dto.Name,
                 Description = dto.Description,
                 Address = dto.Address,
                 PhotoUrl = photoUrl,
                 Latitude = dto.Latitude,
-                Longitude = dto.Longitude
+                Longitude = dto.Longitude,
+                PhoneNumber = dto.PhoneNumber,
+                City = dto.City,
+                WorkingHours = string.IsNullOrWhiteSpace(dto.WorkingHours) ? null : dto.WorkingHours
             };
 
             bool updated = await _shopRepository.UpdateShopAsync(model, token);

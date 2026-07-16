@@ -19,15 +19,10 @@ namespace MarufMallForShop.Repositories
             using var conn = await _db.CreateConnectionAsync(token);
 
             const string sql = @"INSERT INTO shops
-                                    (
-                                        login, password, name, is_active, user_id, description, address, photo_url, latitude, longitude
-                                    )
-                                    VALUES
-                                    (
-                                        @Login, @Password, @Name, false, @UserId, @Description, @Address, @PhotoUrl, @Latitude, @Longitude
-                                    )
-                                    RETURNING id;
-
+                                    (login, password, name, is_active, user_id, description, address, photo_url, latitude, longitude, phone_number, city, working_hours)
+                                VALUES
+                                    (@Login, @Password, @Name, false, @UserId, @Description, @Address, @PhotoUrl, @Latitude, @Longitude, @PhoneNumber, @City, @WorkingHours::jsonb)
+                                RETURNING id;
             ";
 
             var userId = await conn.ExecuteScalarAsync<int>(new CommandDefinition(sql, model, cancellationToken: token));
@@ -55,15 +50,18 @@ namespace MarufMallForShop.Repositories
             using var conn = await _db.CreateConnectionAsync(token);
 
             const string sql = @"SELECT 
-                                id AS Id,
-                                name AS Name,
-                                description AS Description,
-                                address AS Address,
-                                photo_url AS PhotoUrl,
-                                user_id AS UserId,
-                                latitude AS Latitude,
-                                longitude AS Longitude
-                                FROM shops WHERE user_id = @ClientId OR id = @Id";
+                        id AS Id,
+                        name AS Name,
+                        description AS Description,
+                        address AS Address,
+                        photo_url AS PhotoUrl,
+                        user_id AS UserId,
+                        latitude AS Latitude,
+                        longitude AS Longitude,
+                        phone_number AS PhoneNumber,
+                        city AS City,
+                        working_hours AS WorkingHours
+                        FROM shops WHERE user_id = @ClientId OR id = @Id";
 
             return await conn.QueryFirstOrDefaultAsync<ShopsModel>(
             new CommandDefinition(sql, new { ClientId = clientId, Id = id }, cancellationToken: token));
@@ -107,6 +105,21 @@ namespace MarufMallForShop.Repositories
                 setClauses.Add("longitude = @Longitude");
                 parameters.Add("Longitude", (double)model.Longitude);
             }
+            if (!string.IsNullOrWhiteSpace(model.PhoneNumber))
+            {
+                setClauses.Add("phone_number = @PhoneNumber");
+                parameters.Add("PhoneNumber", model.PhoneNumber);
+            }
+            if (!string.IsNullOrWhiteSpace(model.City))
+            {
+                setClauses.Add("city = @City");
+                parameters.Add("City", model.City);
+            }
+            if (!string.IsNullOrWhiteSpace(model.WorkingHours))
+            {
+                setClauses.Add("working_hours = @WorkingHours::jsonb");
+                parameters.Add("WorkingHours", model.WorkingHours);
+            }
 
             if (!setClauses.Any())
             {
@@ -121,15 +134,18 @@ namespace MarufMallForShop.Repositories
         {
             using var conn = await _db.CreateConnectionAsync(token);
             const string sql = @"SELECT 
-                        id AS Id,
-                        name AS Name,
-                        description AS Description,
-                        address AS Address,
-                        photo_url AS PhotoUrl,
-                        user_id AS UserId,
-                        latitude AS Latitude,
-                        longitude AS Longitude
-                        FROM shops WHERE id = @ShopId";
+                id AS Id,
+                name AS Name,
+                description AS Description,
+                address AS Address,
+                photo_url AS PhotoUrl,
+                user_id AS UserId,
+                latitude AS Latitude,
+                longitude AS Longitude,
+                phone_number AS PhoneNumber,
+                city AS City,
+                working_hours AS WorkingHours
+                FROM shops WHERE id = @ShopId";
             return await conn.QueryFirstOrDefaultAsync<ShopsModel>(
                 new CommandDefinition(sql, new { ShopId = shopId }, cancellationToken: token));
         }
@@ -137,8 +153,9 @@ namespace MarufMallForShop.Repositories
         {
             using var conn = await _db.CreateConnectionAsync(token);
             const string sql = @"SELECT id AS Id, name AS Name, description AS Description,
-                        address AS Address, photo_url AS PhotoUrl, user_id AS UserId, latitude AS Latitude, longitude AS Longitude 
-                        FROM shops WHERE user_id = @ClientId";
+                address AS Address, photo_url AS PhotoUrl, user_id AS UserId, latitude AS Latitude, longitude AS Longitude,
+                phone_number AS PhoneNumber, city AS City, working_hours AS WorkingHours
+                FROM shops WHERE user_id = @ClientId";
             return await conn.QueryFirstOrDefaultAsync<ShopsModel>(
                 new CommandDefinition(sql, new { ClientId = clientId }, cancellationToken: token));
         }
