@@ -8,10 +8,16 @@ using MarufMallForShop.Helpers;
 using MarufMallForShop.Interface;
 using MarufMallForShop.Middleware;
 using MarufMallForShop.Repositories;
-using MarufMallForShop.Services;
-using Microsoft.AspNetCore.Connections;
 using MarufMallForShop.Repositories.RepositoriesForClients;
+using MarufMallForShop.Services;
 using MarufMallForShop.Services.ServicesForClients;
+using Microsoft.AspNetCore.Connections;
+using System.Globalization;
+
+
+
+CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
+CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.InvariantCulture;
 
 var builder = WebApplication.CreateBuilder(args);
 

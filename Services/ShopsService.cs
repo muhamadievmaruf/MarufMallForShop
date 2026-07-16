@@ -78,7 +78,7 @@ namespace MarufMallForShop.Services
             shop.PhotoUrl = photoUrl; // ← сохраняем URL из Cloudinary
             shop.PhoneNumber = dto.PhoneNumber;
             shop.City = dto.City;
-            shop.WorkingHours = string.IsNullOrWhiteSpace(dto.WorkingHours) ? null : dto.WorkingHours;
+            shop.WorkingHours =dto.WorkingHours;
 
             await _shopRepository.CreateShopAsync(shop);
 
@@ -222,7 +222,7 @@ namespace MarufMallForShop.Services
                 Longitude = dto.Longitude,
                 PhoneNumber = dto.PhoneNumber,
                 City = dto.City,
-                WorkingHours = string.IsNullOrWhiteSpace(dto.WorkingHours) ? null : dto.WorkingHours
+                WorkingHours = dto.WorkingHours
             };
 
             bool updated = await _shopRepository.UpdateShopAsync(model, token);

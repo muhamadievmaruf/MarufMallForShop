@@ -19,11 +19,11 @@ namespace MarufMallForShop.Repositories
             using var conn = await _db.CreateConnectionAsync(token);
 
             const string sql = @"INSERT INTO shops
-                                    (login, password, name, is_active, user_id, description, address, photo_url, latitude, longitude, phone_number, city, working_hours)
-                                VALUES
-                                    (@Login, @Password, @Name, false, @UserId, @Description, @Address, @PhotoUrl, @Latitude, @Longitude, @PhoneNumber, @City, @WorkingHours::jsonb)
-                                RETURNING id;
-            ";
+                        (login, password, name, is_active, user_id, description, address, photo_url, latitude, longitude, phone_number, city, working_hours)
+                    VALUES
+                        (@Login, @Password, @Name, false, @UserId, @Description, @Address, @PhotoUrl, @Latitude, @Longitude, @PhoneNumber, @City, @WorkingHours)
+                    RETURNING id;
+";
 
             var userId = await conn.ExecuteScalarAsync<int>(new CommandDefinition(sql, model, cancellationToken: token));
 
@@ -117,7 +117,7 @@ namespace MarufMallForShop.Repositories
             }
             if (!string.IsNullOrWhiteSpace(model.WorkingHours))
             {
-                setClauses.Add("working_hours = @WorkingHours::jsonb");
+                setClauses.Add("working_hours = @WorkingHours");
                 parameters.Add("WorkingHours", model.WorkingHours);
             }
 
