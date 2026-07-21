@@ -38,6 +38,8 @@ builder.Services.AddScoped<ShopsService>();
 builder.Services.AddScoped<ShopSessionRepository>();
 builder.Services.AddScoped<ProductRepository>();
 builder.Services.AddScoped<ProductService>();
+builder.Services.AddScoped<ImageSearchRepository>();
+builder.Services.AddHttpClient<ImageSearchService>();
 builder.Services.AddScoped<CategoryRepository>();
 builder.Services.AddScoped<CategoryService>();
 builder.Services.AddScoped<ProductCategoryRepository>();
