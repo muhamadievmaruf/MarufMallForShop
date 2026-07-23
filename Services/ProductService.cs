@@ -341,7 +341,8 @@ namespace MarufMallForShop.Services
             }
 
             var allPhotos = await _productRepository.ProductPhotoGetById(dto.ProductId);
-            bool hasMain = allPhotos.Any(x => x.IsMain && dto.ExistingPhotoIds.Contains(x.Id));
+            var existingIds = dto.ExistingPhotoIds ?? new List<int>();
+            bool hasMain = allPhotos.Any(x => x.IsMain && existingIds.Contains(x.Id));
 
             // Удалить фото которых нет в ExistingPhotoIds
             await _productRepository.DeletePhotosExceptAsync(dto.ProductId, dto.ExistingPhotoIds, token);
