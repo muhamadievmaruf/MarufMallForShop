@@ -21,10 +21,14 @@ namespace MarufMallForShop.Repositories.RepositoriesForClients
                             name AS Name,
                             description AS Description,
                             address AS Address,
-                            photo_url AS ImgUrl,
+                            photo_url AS PhotoUrl,
                             latitude AS Latitude,
                             longitude AS Longitude,
-                            created_at AS CreatedAt
+                            created_at AS CreatedAt,
+                            is_active AS IsActive,
+                            city AS City,
+                            working_hours AS WorkingHours,
+                            phone_number AS PhoneNUmber
                          FROM shops
                          WHERE id = @Id AND is_active = true";
             return await conn.QueryFirstOrDefaultAsync<ShopsModel>(
@@ -39,10 +43,13 @@ namespace MarufMallForShop.Repositories.RepositoriesForClients
             name AS Name,
             description AS Description,
             address AS Address,
-            photo_url AS ImgUrl,
+            photo_url AS PhotoUrl,
             latitude AS Latitude,
             longitude AS Longitude,
-            created_at AS CreatedAt
+            created_at AS CreatedAt,
+            is_active AS IsActive,
+            city AS City,
+            working_hours AS WorkingHours
          FROM shops
          WHERE is_active = true
             AND (@Search IS NULL OR name ILIKE '%' || @Search || '%')
