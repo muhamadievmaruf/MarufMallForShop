@@ -31,6 +31,13 @@ namespace MarufMallForShop.Services
         // Maximum number of images downloaded/processed concurrently during indexing.
         private const int IndexingConcurrency = 8;
 
+        // If the "foreground" detected by DetectObjectBounds covers more than this
+        // fraction of the frame, background separation almost certainly failed
+        // (busy/textured/gradient background), and cropping to it would just include
+        // noise instead of removing it. In that case we fall back to a conservative
+        // center crop instead of trusting the bounds.
+        private const double MaxTrustedForegroundRatio = 0.92;
+
         private readonly ImageSearchRepository _imageSearchRepository;
         private readonly HttpClient _httpClient;
 
@@ -242,6 +249,7 @@ namespace MarufMallForShop.Services
             var minY = image.Height;
             var maxX = -1;
             var maxY = -1;
+            var foregroundPixels = 0;
 
             image.ProcessPixelRows(accessor =>
             {
@@ -253,6 +261,7 @@ namespace MarufMallForShop.Services
                         if (ColorDistance(row[x], background) < 0.16)
                             continue;
 
+                        foregroundPixels++;
                         minX = Math.Min(minX, x);
                         minY = Math.Min(minY, y);
                         maxX = Math.Max(maxX, x);
@@ -261,8 +270,30 @@ namespace MarufMallForShop.Services
                 }
             });
 
+            var totalPixels = image.Width * image.Height;
+
+            // Nothing distinguishable from the background at all -> genuinely flat image,
+            // full frame is the best we can do.
             if (maxX < minX || maxY < minY)
                 return new Rectangle(0, 0, image.Width, image.Height);
+
+            // If almost every pixel was classified as "foreground", background separation
+            // failed (busy/textured/gradient background, or a photo with no flat border at
+            // all) rather than the object genuinely filling the frame. Trusting these bounds
+            // just means the crop == the noisy full image, which then pollutes the thumbnail
+            // and shape-metric blocks with background instead of removing it. Fall back to a
+            // conservative center crop (trim a fixed margin) instead, which at least removes
+            // some border noise without pretending we found the object.
+            if (foregroundPixels / (double)totalPixels > MaxTrustedForegroundRatio)
+            {
+                var marginX = image.Width / 10;
+                var marginY = image.Height / 10;
+                return new Rectangle(
+                    marginX,
+                    marginY,
+                    Math.Max(1, image.Width - (2 * marginX)),
+                    Math.Max(1, image.Height - (2 * marginY)));
+            }
 
             var paddingX = Math.Max(2, (maxX - minX + 1) / 20);
             var paddingY = Math.Max(2, (maxY - minY + 1) / 20);
@@ -341,10 +372,18 @@ namespace MarufMallForShop.Services
 
         /// <summary>
         /// Computes a weighted similarity score by comparing each feature block
-        /// (color histogram, gray histogram, thumbnail, shape metrics) independently
-        /// via cosine similarity, then combining them with fixed weights. This avoids
-        /// the flat-vector bug where the 256-dimensional thumbnail block silently
-        /// dominated every result regardless of color or shape.
+        /// (color histogram, gray histogram, thumbnail, shape metrics) independently,
+        /// then combining them with fixed weights. This avoids the flat-vector bug
+        /// where the 256-dimensional thumbnail block silently dominated every result
+        /// regardless of color or shape.
+        ///
+        /// The thumbnail block specifically uses MEAN-CENTERED cosine similarity
+        /// (equivalent to Pearson correlation) rather than plain cosine similarity.
+        /// Plain cosine on raw, non-negative brightness values is dominated by the
+        /// *shared average brightness* between two images (e.g. two unrelated products
+        /// both photographed on a white background), which produced high similarity
+        /// scores for visually unrelated items. Centering removes that shared offset
+        /// and scores the actual light/dark *pattern* instead.
         /// </summary>
         private static double WeightedSimilarity(double[] query, double[] candidate)
         {
@@ -353,7 +392,7 @@ namespace MarufMallForShop.Services
 
             var colorSim = CosineSimilarity(query, candidate, 0, ColorBlockLength);
             var graySim = CosineSimilarity(query, candidate, GrayBlockOffset, GrayBins);
-            var thumbSim = CosineSimilarity(query, candidate, ThumbBlockOffset, ThumbSize * ThumbSize);
+            var thumbSim = CenteredCosineSimilarity(query, candidate, ThumbBlockOffset, ThumbSize * ThumbSize);
             var metricSim = CosineSimilarity(query, candidate, MetricsBlockOffset, MetricCount);
 
             return (colorSim * ColorWeight)
@@ -373,6 +412,46 @@ namespace MarufMallForShop.Services
                 dot += left[i] * right[i];
                 leftLength += left[i] * left[i];
                 rightLength += right[i] * right[i];
+            }
+
+            if (leftLength == 0 || rightLength == 0)
+                return 0;
+
+            return dot / (Math.Sqrt(leftLength) * Math.Sqrt(rightLength));
+        }
+
+        /// <summary>
+        /// Same as CosineSimilarity, but subtracts each vector's own mean over the
+        /// block first. This is mathematically Pearson correlation. Use it for blocks
+        /// whose values share a common baseline/offset across unrelated samples (e.g.
+        /// raw brightness of a downsampled thumbnail, where "mostly bright because of
+        /// a white studio background" is common to nearly every product photo and
+        /// should NOT count as similarity).
+        /// </summary>
+        private static double CenteredCosineSimilarity(double[] left, double[] right, int offset, int length)
+        {
+            double leftMean = 0;
+            double rightMean = 0;
+
+            for (var i = offset; i < offset + length; i++)
+            {
+                leftMean += left[i];
+                rightMean += right[i];
+            }
+            leftMean /= length;
+            rightMean /= length;
+
+            double dot = 0;
+            double leftLength = 0;
+            double rightLength = 0;
+
+            for (var i = offset; i < offset + length; i++)
+            {
+                var l = left[i] - leftMean;
+                var r = right[i] - rightMean;
+                dot += l * r;
+                leftLength += l * l;
+                rightLength += r * r;
             }
 
             if (leftLength == 0 || rightLength == 0)
