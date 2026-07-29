@@ -1,7 +1,8 @@
-﻿using MarufMallForShop.Interface;
-using MarufMallForShop.Models;
-using Dapper;
+﻿using Dapper;
 using MarufMallForShop.Dtos;
+using MarufMallForShop.Dtos.ClientsDtos;
+using MarufMallForShop.Interface;
+using MarufMallForShop.Models;
 
 namespace MarufMallForShop.Repositories
 {
@@ -107,5 +108,33 @@ namespace MarufMallForShop.Repositories
                 new CommandDefinition(sql, new { Password = dto.Password, PhoneNumber = dto.PhoneNumber }, cancellationToken: token));
             return rows > 0;
         }
+        //public async Task<bool> UpdateClientAsync(int id, UpdateClientDto model, CancellationToken token = default)
+        //{
+        //    using var conn = await _db.CreateConnectionAsync(token);
+        //    var setClauses = new List<string>();
+        //    var parameters = new DynamicParameters();
+        //    parameters.Add("Id", id);
+
+        //    if (!string.IsNullOrWhiteSpace(model.Name))
+        //    {
+        //        setClauses.Add("name = @Name");
+        //        parameters.Add("Name", model.Name);
+        //    }
+
+        //    if (!string.IsNullOrWhiteSpace(model.ImgUrl))
+        //    {
+        //        setClauses.Add("img_url = @ImgUrl");
+        //        parameters.Add("ImgUrl", model.ImgUrl);
+        //    }
+
+        //    if (!setClauses.Any())
+        //    {
+        //        return false;
+        //    }
+
+        //    var sql = $"UPDATE user_shop SET {string.Join(", ", setClauses)} WHERE id = @Id";
+        //    var affectedRows = await conn.ExecuteAsync(new CommandDefinition(sql, parameters, cancellationToken: token));
+        //    return affectedRows > 0;
+        //}
     }
 }
