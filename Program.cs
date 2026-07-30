@@ -45,6 +45,7 @@ builder.Services.AddScoped<CategoryService>();
 builder.Services.AddScoped<ProductCategoryRepository>();
 builder.Services.AddScoped<StatisticService>();
 builder.Services.AddScoped<StatisticaRepository>();
+builder.Services.AddScoped<SearchHistoryService>();
 
 //Клиентская часть
 builder.Services.AddScoped<BookmarksService>();
@@ -55,6 +56,7 @@ builder.Services.AddScoped<BookmarksRepository>();
 builder.Services.AddScoped<CategoriesRepository>();
 builder.Services.AddScoped<ProductsRepository>();
 builder.Services.AddScoped<ShopsRepository>();
+builder.Services.AddScoped<SearchHistoryRepository>();
 
 
 

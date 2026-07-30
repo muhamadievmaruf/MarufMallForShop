@@ -10,16 +10,27 @@ namespace MarufMallForShop.Services.ServicesForClients
     {
         private ProductsRepository _productsRepository;
         private IHttpContextAccessor _httpContextAccessor;
-        public ProductsService(ProductsRepository productsRepository, IHttpContextAccessor httpContextAccessor)
+        private readonly SearchHistoryRepository _searchHistoryRepository;
+        public ProductsService(ProductsRepository productsRepository, IHttpContextAccessor httpContextAccessor, SearchHistoryRepository searchHistoryRepository)
         {
             _productsRepository = productsRepository;
             _httpContextAccessor = httpContextAccessor;
+            _searchHistoryRepository = searchHistoryRepository;
         }
         public async Task<List<ClientProductGetAllDto?>> GetAllAsync(ProductFilterDto filter, CancellationToken token = default)
         {
             var client = _httpContextAccessor.HttpContext?.Items["client"] as UserModel;
             int userId = client?.Id ?? 0;
-            return await _productsRepository.GetAllAsync(userId, filter, token);
+
+            var result = await _productsRepository.GetAllAsync(userId, filter, token);
+
+            // если юзер что-то искал — сохраняем в историю
+            if (!string.IsNullOrWhiteSpace(filter.Search) && userId != 0)
+            {
+                await _searchHistoryRepository.SaveSearchAsync(userId, filter.Search.Trim(), token);
+            }
+
+            return result;
         }
         public async Task<ClientGetProductByIdDto?> GetByIdAsync(int id, CancellationToken token = default)
         {

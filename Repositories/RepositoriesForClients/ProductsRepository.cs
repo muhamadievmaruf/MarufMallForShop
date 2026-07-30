@@ -26,7 +26,11 @@ namespace MarufMallForShop.Repositories.RepositoriesForClients
         LEFT JOIN product_photos ph ON ph.product_id = p.id AND ph.is_main = true
         JOIN shops sh ON sh.id = p.shop_id
         WHERE p.is_active = true
-        AND (@Search::text IS NULL OR p.name ILIKE '%' || @Search || '%')
+        AND (
+            @Search::text IS NULL 
+            OR p.name ILIKE '%' || @Search || '%' 
+            OR similarity(p.name, @Search) > 0.2
+        )
         AND (@MinPrice::numeric IS NULL OR p.price >= @MinPrice::numeric)
         AND (@MaxPrice::numeric IS NULL OR p.price <= @MaxPrice::numeric)
         AND (@ShopIds::int[] IS NULL OR p.shop_id = ANY(@ShopIds::int[]))
@@ -36,6 +40,7 @@ namespace MarufMallForShop.Repositories.RepositoriesForClients
             WHERE pc.product_id = p.id AND pc.category_id = ANY(@CategoryIds::int[])
         ))
         ORDER BY 
+            CASE WHEN @Search::text IS NOT NULL THEN similarity(p.name, @Search) ELSE 0 END DESC,
             CASE WHEN EXISTS (
                 SELECT 1 FROM category_views cv
                 JOIN products_category pc ON pc.category_id = cv.category_id
