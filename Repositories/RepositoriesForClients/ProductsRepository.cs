@@ -1,9 +1,11 @@
 ﻿using Dapper;
 using MarufMallForShop.Dtos.DtosForClients.ProductsDto;
+using MarufMallForShop.Dtos.ProductCategoryDto;
 using MarufMallForShop.Interface;
 using MarufMallForShop.Models;
 using MarufMallForShop.Models.ModelsForClients;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using System.Text;
 
 namespace MarufMallForShop.Repositories.RepositoriesForClients
 {
@@ -14,36 +16,52 @@ namespace MarufMallForShop.Repositories.RepositoriesForClients
         {
             _db = db;
         }
-        public async Task<List<ClientProductGetAllDto>> GetAllAsync(int userId, int page, int pageSize, string? search = null, CancellationToken token = default)
+        public async Task<List<ClientProductGetAllDto>> GetAllAsync(int userId, ProductFilterDto filter, CancellationToken token = default)
         {
             using var conn = await _db.CreateConnectionAsync(token);
-            const string sql = @"SELECT p.id, p.name, p.price, p.discount, p.is_discount,
-                ph.photo_url AS MainPhoto, sh.name AS ShopName, sh.photo_url AS ImgShop, sh.id AS ShopId
-         FROM products p
-         LEFT JOIN product_photos ph ON ph.product_id = p.id AND ph.is_main = true
-         JOIN shops sh ON sh.id = p.shop_id
-         WHERE p.is_active = true
-         AND (@Search IS NULL OR p.name ILIKE '%' || @Search || '%')
-         ORDER BY 
-             CASE WHEN EXISTS (
-                 SELECT 1 FROM category_views cv
-                 JOIN products_category pc ON pc.category_id = cv.category_id
-                 WHERE cv.user_id = @UserId AND pc.product_id = p.id
-             ) THEN 0 ELSE 1 END,
-             p.views_count DESC,
-             p.created_at DESC
-         OFFSET @Offset
-         LIMIT @PageSize
-    ";
+            var sql = new StringBuilder(@"
+        SELECT p.id, p.name, p.price, p.discount AS Discount, p.is_discount AS IsDiscount,
+               ph.photo_url AS MainPhoto, sh.name AS ShopName, sh.photo_url AS ImgShop, sh.id AS ShopId
+        FROM products p
+        LEFT JOIN product_photos ph ON ph.product_id = p.id AND ph.is_main = true
+        JOIN shops sh ON sh.id = p.shop_id
+        WHERE p.is_active = true
+        AND (@Search::text IS NULL OR p.name ILIKE '%' || @Search || '%')
+        AND (@MinPrice::numeric IS NULL OR p.price >= @MinPrice::numeric)
+        AND (@MaxPrice::numeric IS NULL OR p.price <= @MaxPrice::numeric)
+        AND (@ShopIds::int[] IS NULL OR p.shop_id = ANY(@ShopIds::int[]))
+        AND (@OnlyDiscount::boolean IS NULL OR p.is_discount = @OnlyDiscount::boolean)
+        AND (@CategoryIds::int[] IS NULL OR EXISTS (
+            SELECT 1 FROM products_category pc
+            WHERE pc.product_id = p.id AND pc.category_id = ANY(@CategoryIds::int[])
+        ))
+        ORDER BY 
+            CASE WHEN EXISTS (
+                SELECT 1 FROM category_views cv
+                JOIN products_category pc ON pc.category_id = cv.category_id
+                WHERE cv.user_id = @UserId AND pc.product_id = p.id
+            ) THEN 0 ELSE 1 END,
+            p.views_count DESC,
+            p.created_at DESC
+        OFFSET @Offset
+        LIMIT @PageSize
+    ");
+
             var result = await conn.QueryAsync<ClientProductGetAllDto>(
-                new CommandDefinition(sql, new
+                new CommandDefinition(sql.ToString(), new
                 {
                     UserId = userId,
-                    Search = search,
-                    Offset = (page - 1) * pageSize,
-                    PageSize = pageSize
+                    Search = filter.Search,
+                    MinPrice = filter.MinPrice,
+                    MaxPrice = filter.MaxPrice,
+                    ShopIds = filter.ShopIds?.ToArray(),
+                    OnlyDiscount = filter.OnlyDiscount,
+                    CategoryIds = filter.CategoryIds?.ToArray(),
+                    Offset = (filter.Page - 1) * filter.PageSize,
+                    PageSize = filter.PageSize
                 }, cancellationToken: token)
             );
+
             return result.ToList();
         }
         public async Task<ClientGetProductByIdDto?> GetByIdAsync(int id, CancellationToken token = default)

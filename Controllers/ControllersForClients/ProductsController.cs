@@ -1,8 +1,10 @@
 ﻿using Asp.Versioning;
 using MarufMallForShop.Dtos.DtosForClients.ProductsDto;
+using MarufMallForShop.Dtos.ProductCategoryDto;
 using MarufMallForShop.Filters;
 using MarufMallForShop.Helpers;
 using MarufMallForShop.Models.Enums;
+using MarufMallForShop.Services;
 using MarufMallForShop.Services.ServicesForClients;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -22,10 +24,13 @@ namespace MarufMallForClients.Controllers
         [HttpGet("get-all")]
         [TypeFilter(typeof(CheckClientFilter), Arguments = new object[] { UserRole.Client })]
         public async Task<List<ClientProductGetAllDto>> GetAllAsync(
-             [FromHeader(Name = "DeviceId")] string? deviceId,
-            [FromHeader(Name = "HashCode")] string? hashId, 
-            int page = 1, int pageSize = 20, string? search = null, CancellationToken token = default) =>
-               await _productService.GetAllAsync(page, pageSize,search, token);
+          [FromHeader(Name = "DeviceId")] string? deviceId,
+          [FromHeader(Name = "HashCode")] string? hashId,
+          [FromQuery] ProductFilterDto filter,
+          CancellationToken token)
+        {
+            return await _productService.GetAllAsync(filter, token);
+        }
         [HttpGet("get-by-id{id}")]
         [TypeFilter(typeof(CheckClientFilter), Arguments = new object[] { UserRole.Client })]
         public async Task<ClientGetProductByIdDto?> GetByIdAsync(

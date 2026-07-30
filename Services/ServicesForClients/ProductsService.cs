@@ -1,4 +1,5 @@
 ﻿using MarufMallForShop.Dtos.DtosForClients.ProductsDto;
+using MarufMallForShop.Dtos.ProductCategoryDto;
 using MarufMallForShop.Models;
 using MarufMallForShop.Models.ModelsForClients;
 using MarufMallForShop.Repositories.RepositoriesForClients;
@@ -14,11 +15,11 @@ namespace MarufMallForShop.Services.ServicesForClients
             _productsRepository = productsRepository;
             _httpContextAccessor = httpContextAccessor;
         }
-        public async Task<List<ClientProductGetAllDto?>> GetAllAsync(int page, int pageSize, string? search = null, CancellationToken token = default)
+        public async Task<List<ClientProductGetAllDto?>> GetAllAsync(ProductFilterDto filter, CancellationToken token = default)
         {
             var client = _httpContextAccessor.HttpContext?.Items["client"] as UserModel;
             int userId = client?.Id ?? 0;
-            return await _productsRepository.GetAllAsync(userId, page, pageSize, search, token);
+            return await _productsRepository.GetAllAsync(userId, filter, token);
         }
         public async Task<ClientGetProductByIdDto?> GetByIdAsync(int id, CancellationToken token = default)
         {
