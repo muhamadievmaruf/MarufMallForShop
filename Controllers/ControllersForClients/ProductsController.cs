@@ -32,7 +32,7 @@ namespace MarufMallForClients.Controllers
             return await _productService.GetAllAsync(filter, token);
         }
         [HttpGet("get-by-id{id}")]
-        [TypeFilter(typeof(CheckClientFilter), Arguments = new object[] { UserRole.Client })]
+        
         public async Task<ClientGetProductByIdDto?> GetByIdAsync(
             [FromHeader(Name = "DeviceId")] string? deviceId,
             [FromHeader(Name = "HashCode")] string? hashId,
