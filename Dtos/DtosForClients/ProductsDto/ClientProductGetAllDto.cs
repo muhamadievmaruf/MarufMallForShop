@@ -16,4 +16,9 @@
         //public int? SubcategoryId { get; set; }
         //public string? SubcategoryName { get; set; }
     }
+    public class ProductSearchResultDto
+    {
+        public List<ClientProductGetAllDto> Items { get; set; } = new();
+        public bool IsFallback { get; set; } // true = "ничего не найдено точно, но вот похожее"
+    }
 }

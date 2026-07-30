@@ -23,11 +23,11 @@ namespace MarufMallForClients.Controllers
         }
         [HttpGet("get-all")]
         [TypeFilter(typeof(CheckClientFilter), Arguments = new object[] { UserRole.Client })]
-        public async Task<List<ClientProductGetAllDto>> GetAllAsync(
-          [FromHeader(Name = "DeviceId")] string? deviceId,
-          [FromHeader(Name = "HashCode")] string? hashId,
-          [FromQuery] ProductFilterDto filter,
-          CancellationToken token)
+        public async Task<ProductSearchResultDto> GetAllAsync(
+       [FromHeader(Name = "DeviceId")] string? deviceId,
+       [FromHeader(Name = "HashCode")] string? hashId,
+       [FromQuery] ProductFilterDto filter,
+       CancellationToken token)
         {
             return await _productService.GetAllAsync(filter, token);
         }
@@ -52,5 +52,8 @@ namespace MarufMallForClients.Controllers
             [FromHeader(Name = "HashCode")] string? hashId,
             int shopId, int page, int pageSize, string? search = null, CancellationToken token = default) =>
             await _productService.GetAllProductByShopIdAsync(shopId, page = 1, pageSize = 20, search, token);
+        [HttpGet("suggestions")]
+        public async Task<List<string>> GetSuggestions(string query, CancellationToken token = default)
+              => await _productService.GetSuggestionsAsync(query, token);
     }
 }

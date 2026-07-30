@@ -16,7 +16,11 @@ namespace MarufMallForShop.Repositories.RepositoriesForClients
         {
             _db = db;
         }
-        public async Task<List<ClientProductGetAllDto>> GetAllAsync(int userId, ProductFilterDto filter, CancellationToken token = default)
+        public async Task<List<ClientProductGetAllDto>> GetAllAsync(
+     int userId,
+     ProductFilterDto filter,
+     double similarityThreshold = 0.2,
+     CancellationToken token = default)
         {
             using var conn = await _db.CreateConnectionAsync(token);
             var sql = new StringBuilder(@"
@@ -29,7 +33,7 @@ namespace MarufMallForShop.Repositories.RepositoriesForClients
         AND (
             @Search::text IS NULL 
             OR p.name ILIKE '%' || @Search || '%' 
-            OR similarity(p.name, @Search) > 0.2
+            OR word_similarity(@Search, p.name) > @SimilarityThreshold
         )
         AND (@MinPrice::numeric IS NULL OR p.price >= @MinPrice::numeric)
         AND (@MaxPrice::numeric IS NULL OR p.price <= @MaxPrice::numeric)
@@ -40,7 +44,7 @@ namespace MarufMallForShop.Repositories.RepositoriesForClients
             WHERE pc.product_id = p.id AND pc.category_id = ANY(@CategoryIds::int[])
         ))
         ORDER BY 
-            CASE WHEN @Search::text IS NOT NULL THEN similarity(p.name, @Search) ELSE 0 END DESC,
+            CASE WHEN @Search::text IS NOT NULL THEN word_similarity(@Search, p.name) ELSE 0 END DESC,
             CASE WHEN EXISTS (
                 SELECT 1 FROM category_views cv
                 JOIN products_category pc ON pc.category_id = cv.category_id
@@ -57,6 +61,7 @@ namespace MarufMallForShop.Repositories.RepositoriesForClients
                 {
                     UserId = userId,
                     Search = filter.Search,
+                    SimilarityThreshold = similarityThreshold,
                     MinPrice = filter.MinPrice,
                     MaxPrice = filter.MaxPrice,
                     ShopIds = filter.ShopIds?.ToArray(),
@@ -180,6 +185,26 @@ namespace MarufMallForShop.Repositories.RepositoriesForClients
                     PageSize = pageSize
                 }, cancellationToken: token)
             );
+            return result.ToList();
+        }
+        public async Task<List<string>> GetSuggestionsAsync(string query, CancellationToken token = default)
+        {
+            using var conn = await _db.CreateConnectionAsync(token);
+            const string sql = @"
+        SELECT name FROM (
+            SELECT DISTINCT ON (name) name, similarity(name, @Query) AS sim
+            FROM products
+            WHERE is_active = true
+            AND (name ILIKE @Query || '%' OR similarity(name, @Query) > 0.25)
+        ) sub
+        ORDER BY sim DESC
+        LIMIT 5
+    ";
+
+            var result = await conn.QueryAsync<string>(
+                new CommandDefinition(sql, new { Query = query }, cancellationToken: token)
+            );
+
             return result.ToList();
         }
 

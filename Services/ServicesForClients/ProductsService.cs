@@ -17,20 +17,34 @@ namespace MarufMallForShop.Services.ServicesForClients
             _httpContextAccessor = httpContextAccessor;
             _searchHistoryRepository = searchHistoryRepository;
         }
-        public async Task<List<ClientProductGetAllDto?>> GetAllAsync(ProductFilterDto filter, CancellationToken token = default)
+        public async Task<ProductSearchResultDto> GetAllAsync(ProductFilterDto filter, CancellationToken token = default)
         {
             var client = _httpContextAccessor.HttpContext?.Items["client"] as UserModel;
             int userId = client?.Id ?? 0;
 
-            var result = await _productsRepository.GetAllAsync(userId, filter, token);
+            // сначала обычный, строгий поиск
+            var result = await _productsRepository.GetAllAsync(userId, filter, similarityThreshold: 0.2, token);
 
-            // если юзер что-то искал — сохраняем в историю
+            bool isFallback = false;
+
+            // если пусто и был поисковый запрос — пробуем более мягкий порог
+            if (result.Count == 0 && !string.IsNullOrWhiteSpace(filter.Search))
+            {
+                result = await _productsRepository.GetAllAsync(userId, filter, similarityThreshold: 0.1, token);
+                isFallback = result.Count > 0;
+            }
+
+            // сохраняем историю поиска, как договаривались раньше
             if (!string.IsNullOrWhiteSpace(filter.Search) && userId != 0)
             {
                 await _searchHistoryRepository.SaveSearchAsync(userId, filter.Search.Trim(), token);
             }
 
-            return result;
+            return new ProductSearchResultDto
+            {
+                Items = result,
+                IsFallback = isFallback
+            };
         }
         public async Task<ClientGetProductByIdDto?> GetByIdAsync(int id, CancellationToken token = default)
         {
@@ -72,6 +86,13 @@ namespace MarufMallForShop.Services.ServicesForClients
 
             var result = await _productsRepository.GetAllByShopIdAsync(shopId, page, pageSize, search, token);
             return result;
+        }
+        public async Task<List<string>> GetSuggestionsAsync(string query, CancellationToken token = default)
+        {
+            if (string.IsNullOrWhiteSpace(query))
+                return new List<string>();
+
+            return await _productsRepository.GetSuggestionsAsync(query, token);
         }
     }
 }
