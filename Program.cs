@@ -30,7 +30,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<CloudinaryService>();
 builder.Services.AddScoped<FunctionsHelper>();
 builder.Services.AddScoped<UserRepository>();
-builder.Services.AddScoped<UserService>();
+builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<OtpRepository>();
 builder.Services.AddScoped<DeviceRepository>();
 builder.Services.AddScoped<ShopRepository>();
@@ -46,6 +46,7 @@ builder.Services.AddScoped<ProductCategoryRepository>();
 builder.Services.AddScoped<StatisticService>();
 builder.Services.AddScoped<StatisticaRepository>();
 builder.Services.AddScoped<SearchHistoryService>();
+builder.Services.AddScoped<IOtpService, OtpService>();
 
 //Клиентская часть
 builder.Services.AddScoped<BookmarksService>();

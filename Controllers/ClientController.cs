@@ -6,6 +6,7 @@ using MarufMallForShop.Filters;
 using MarufMallForShop.Helpers;
 using MarufMallForShop.Services;
 using Microsoft.AspNetCore.Mvc;
+using MarufMallForShop.Interface;
 
 namespace MarufMallForShop.Controlers
 {
@@ -15,11 +16,13 @@ namespace MarufMallForShop.Controlers
     public class ClientController : ControllerBase
     {
         private readonly ILog _log;
-        private readonly UserService _userService;
-        public ClientController(ILog log, UserService userService)
+        private readonly IUserService _userService;
+        private readonly IOtpService _otpService;
+        public ClientController(ILog log, IUserService userService, IOtpService otpService)
         {
             _userService = userService;
-            _log = log; 
+            _log = log;
+            _otpService = otpService;
         }
 
         [HttpPost("create-user-for-shop")]
@@ -30,10 +33,10 @@ namespace MarufMallForShop.Controlers
             await _userService.CreateClientAsync(dto, token);
         [HttpPost("check-otp-code")]
         public async Task<ApiResponse> CheckOtpAsync(CreateOtpDto dto,CancellationToken token = default) =>
-            await _userService.CheckOtp(dto, token);
+            await _otpService.CheckOtp(dto, token);
         [HttpPost("resend-otp")]
         public async Task<ApiResponse> ResendOtpAsync(ResendOtpDto dto, CancellationToken token = default) =>
-            await _userService.ResendOtp(dto, token);
+            await _otpService.ResendOtp(dto, token);
         [HttpPost("check-login-password")]
         public async Task<ApiResponse> CheckFroLoginAndPassword(string login, string password, CancellationToken token = default) =>
             await _userService.CheckForLoginAndPassword(login, password, token);
@@ -44,7 +47,7 @@ namespace MarufMallForShop.Controlers
             [FromHeader(Name = "HashCode")] string? hashId,
             string phoneNumber,
             CancellationToken token = default) =>
-            await _userService.CreateOtpAsync(phoneNumber, token);
+            await _otpService.CreateOtpAsync(phoneNumber, token);
         [HttpPut("cheng-password")]
         public async Task<ApiResponse> UpdatePasswordAsync(
             [FromBody]UpdateUserShopPasswordDto dto,
